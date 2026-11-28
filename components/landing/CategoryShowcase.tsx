@@ -2,11 +2,18 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
+/**
+ * focus: qué parte de la foto queda a la vista en el mosaico apaisado del
+ * celular. Las fotos de las categorías suelen ser verticales y el recorte se
+ * come arriba o abajo: en remeras y buzos importa el torso; en pantalones, de
+ * la cintura para abajo (con el 18% de antes se veía el buzo del modelo y no
+ * el pantalón); en zapatillas, el centro.
+ */
 export const CATEGORY_TILES = [
-  { label: 'Remeras',    sub: 'remeras',    href: '/productos?streetwear&sub=remeras' },
-  { label: 'Hoodies',    sub: 'hoodies',    href: '/productos?streetwear&sub=hoodies' },
-  { label: 'Pantalones', sub: 'pantalones', href: '/productos?streetwear&sub=pantalones' },
-  { label: 'Sneakers',   sub: 'sneakers',   href: '/productos?sneakers' },
+  { label: 'Remeras',    sub: 'remeras',    href: '/productos?streetwear&sub=remeras',    focus: 'object-[center_20%]' },
+  { label: 'Hoodies',    sub: 'hoodies',    href: '/productos?streetwear&sub=hoodies',    focus: 'object-[center_18%]' },
+  { label: 'Pantalones', sub: 'pantalones', href: '/productos?streetwear&sub=pantalones', focus: 'object-[center_72%]' },
+  { label: 'Sneakers',   sub: 'sneakers',   href: '/productos?sneakers',                  focus: 'object-center' },
 ] as const;
 
 export type CategoryTileConfig = { sub: string; label?: string; url?: string };
@@ -58,7 +65,7 @@ function CategoryTile({
           fill
           sizes={imgSizes}
           priority={priority}
-          className={cn('object-cover transition-transform duration-[1200ms] ease-apple group-hover:scale-[1.04]', compact ? 'object-[center_18%]' : 'object-top')}
+          className={cn('object-cover transition-transform duration-[1200ms] ease-apple group-hover:scale-[1.04]', compact ? c.focus : 'object-top')}
         />
       )}
 
