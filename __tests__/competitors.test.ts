@@ -98,5 +98,7 @@ describe('sameProduct', () => {
     expect(sameProduct('Nike Dunk Low Panda', 'Nike Dunk Low Panda WMNS')).toBe(false);
     expect(sameProduct('Air Jordan 1 Low Travis Scott Mocha', 'Air Jordan 4 Low Travis Scott Mocha')).toBe(false);
     expect(sameProduct('Nike Dunk Low Panda', 'Adidas Samba')).toBe(false);
+    // en títulos cortos, si falta la colorway es otro producto
+    expect(sameProduct('Nike Dunk Low Panda', 'Nike Dunk Low Grey Fog')).toBe(false);
   });
 });

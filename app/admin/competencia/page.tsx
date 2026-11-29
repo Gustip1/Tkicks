@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, RefreshCw, Scale, Trash2 } from 'lucide-react';
+import { Plus, RefreshCw, Scale, Sparkles, Trash2 } from 'lucide-react';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { CompetitorPlatform, CompetitorSite, Currency, PLATFORM_LABELS, normalizeSiteUrl, siteLabel } from '@/lib/competitors';
 import { cn } from '@/lib/utils';
@@ -40,6 +40,7 @@ export default function CompetenciaPage() {
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
+  const [ai, setAi] = useState<boolean | null>(null);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('competitor_sites').select('*').order('name');
@@ -49,6 +50,10 @@ export default function CompetenciaPage() {
 
   useEffect(() => {
     load();
+    fetch('/api/admin/competitors/ai')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setAi(Boolean(d?.enabled)))
+      .catch(() => setAi(false));
   }, [load]);
 
   const add = async (e: React.FormEvent) => {
@@ -168,6 +173,36 @@ export default function CompetenciaPage() {
           Las tiendas armadas con Shopify o WooCommerce se leen solas. Las de Tiendanube y otras quedan con un link para buscar a mano.
         </p>
       </form>
+
+      <section className="rounded-xl border border-gray-200 bg-white p-4 md:p-6">
+        <h2 className="flex items-center gap-2 text-lg font-bold">
+          <Sparkles className="h-5 w-5" aria-hidden /> Comparación con IA
+        </h2>
+        {ai === null ? (
+          <p className="mt-2 text-sm text-gray-500">Revisando…</p>
+        ) : ai ? (
+          <p className="mt-2 text-sm text-gray-700">
+            <span className="font-semibold text-green-700">Activa.</span> En cada producto, Claude revisa las publicaciones de la competencia, separa
+            las que son el mismo producto de las parecidas (otra colorway, versión de niño o de mujer, otra caña) y te escribe una lectura corta de tu
+            precio. Cada análisis se guarda 30 minutos.
+          </p>
+        ) : (
+          <div className="mt-2 space-y-2 text-sm text-gray-700">
+            <p>
+              <span className="font-semibold text-amber-700">Sin activar.</span> Mientras tanto la comparación se hace por palabras del título, que no
+              distingue bien colorways ni versiones.
+            </p>
+            <ol className="list-decimal space-y-1 pl-5">
+              <li>Creá una clave en platform.claude.com (API Keys) y cargá un saldo de crédito.</li>
+              <li>
+                En Vercel → Settings → Environment Variables agregá <code className="rounded bg-gray-100 px-1">ANTHROPIC_API_KEY</code> con esa clave y
+                volvé a publicar.
+              </li>
+            </ol>
+            <p className="text-gray-500">Cada producto analizado cuesta unos pocos centavos de dólar.</p>
+          </div>
+        )}
+      </section>
 
       {ready && (
         <section className="rounded-xl border border-gray-200 bg-white p-4 md:p-6">

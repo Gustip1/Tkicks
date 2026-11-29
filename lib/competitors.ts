@@ -110,7 +110,10 @@ const VARIANT_WORDS = new Set(['high', 'mid', 'low', 'gs', 'ps', 'td', 'kids', '
  * modelo (Jordan 1 contra Jordan 4).
  */
 export function sameProduct(mine: string, theirs: string): boolean {
-  if (similarity(mine, theirs) < SIMILAR_ENOUGH) return false;
+  // En títulos cortos ("Nike Dunk Low Panda") cada palabra cuenta: si falta la
+  // colorway es otro producto. En los largos se permite que falte alguna.
+  const need = tokens(mine).length <= 5 ? 1 : SIMILAR_ENOUGH;
+  if (similarity(mine, theirs) < need) return false;
   const a = new Set(tokens(mine));
   const b = new Set(tokens(theirs));
   for (const t of b) if (VARIANT_WORDS.has(t) && !a.has(t)) return false;

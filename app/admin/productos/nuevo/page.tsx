@@ -185,6 +185,8 @@ export default function NewProductPage() {
           <CompetitorPrices
             title={title}
             myPriceUsd={effectivePrice(price, salePrice)}
+            brand={brandOptions.find((b) => b.slug === brand)?.name ?? null}
+            category={category}
             onUseAsMarket={(usd, note) => setCostForm((f) => ({ ...f, market: String(usd), marketNote: note }))}
           />
           {category === 'streetwear' && (

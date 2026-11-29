@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { CompetitorSite, normalizeSiteUrl } from '@/lib/competitors';
 import { detectPlatform, searchSite } from '@/lib/competitorFetch';
+import { aiEnabled } from '@/lib/competitorAI';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
 
   const sites = (data ?? []) as CompetitorSite[];
   const results = await Promise.all(sites.map((s) => searchSite(s, q)));
-  return NextResponse.json({ ready: true, sites: results });
+  return NextResponse.json({ ready: true, ai: aiEnabled(), sites: results });
 }
 
 /** Prueba una web antes de guardarla: POST { url } → cómo se puede leer */

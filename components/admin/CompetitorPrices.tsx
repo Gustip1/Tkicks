@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ExternalLink, RefreshCw } from 'lucide-react';
+import { ExternalLink, RefreshCw, Sparkles } from 'lucide-react';
 import { useDolarRate } from '@/components/DolarRateProvider';
 import { formatARS, cn } from '@/lib/utils';
 import { pct, usdText } from '@/lib/pricing';
@@ -14,16 +14,32 @@ import { CompetitorItem, CompetitorSite, sameProduct, siteLabel, similarity, sum
  */
 
 type SiteResult = { site: CompetitorSite; items: CompetitorItem[]; error: string | null; searchUrl: string };
-type Response = { ready: boolean; sites: SiteResult[] };
+type Response = { ready: boolean; ai?: boolean; sites: SiteResult[] };
+type MatchKind = 'same' | 'similar' | 'different';
+type AiState =
+  | { status: 'off' }
+  | { status: 'loading' }
+  | { status: 'ok'; matches: Record<string, { match: MatchKind; reason: string }>; advice: string }
+  | { status: 'error'; error: string };
+
+/** Identificador corto de cada publicación para la IA: tienda y posición */
+const listingId = (siteIndex: number, itemIndex: number) => `${siteIndex + 1}-${itemIndex + 1}`;
+
+const MATCH_LABEL: Record<Exclude<MatchKind, 'same'>, string> = { similar: 'parecido', different: 'otro producto' };
 
 const MIN_TITLE = 6;
 
 export function CompetitorPrices({
   title,
   myPriceUsd,
+  brand,
+  category,
   onUseAsMarket,
 }: {
   title: string;
+  /** Marca y categoría: ayudan a la IA a reconocer el modelo */
+  brand?: string | null;
+  category?: string | null;
   /** El precio al que se vende (con la rebaja si hay) */
   myPriceUsd: number;
   /** Pone ese precio como precio de mercado, con la tienda como fuente */
@@ -34,7 +50,9 @@ export function CompetitorPrices({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState('');
+  const [ai, setAi] = useState<AiState>({ status: 'off' });
   const seq = useRef(0);
+  const aiSeq = useRef(0);
 
   const search = useCallback(async (q: string) => {
     const id = ++seq.current;
@@ -47,6 +65,7 @@ export function CompetitorPrices({
       if (!res.ok || !body) throw new Error(body?.error || 'No se pudo buscar.');
       setData(body as Response);
       setSearched(q);
+      setAi({ status: 'off' });
     } catch (e) {
       if (id === seq.current) setError(e instanceof Error ? e.message : 'No se pudo buscar.');
     } finally {
@@ -64,8 +83,9 @@ export function CompetitorPrices({
 
   const rows = useMemo(() => {
     if (!data) return [];
-    return data.sites.flatMap((r) =>
-      r.items.map((item) => ({
+    return data.sites.flatMap((r, si) =>
+      r.items.map((item, ii) => ({
+        id: listingId(si, ii),
         site: r.site,
         item,
         usd: toUsd(item.price, item.currency, rate),
@@ -74,8 +94,50 @@ export function CompetitorPrices({
     );
   }, [data, rate, title]);
 
+  // La IA clasifica las publicaciones apenas llegan (si está activa)
+  useEffect(() => {
+    if (!data?.ai || rows.length === 0 || !(rate > 0)) return;
+    const id = ++aiSeq.current;
+    setAi({ status: 'loading' });
+    fetch('/api/admin/competitors/ai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        product: { title: searched, brand: brand || null, category: category || null, priceUsd: Math.max(0, myPriceUsd) },
+        listings: rows.slice(0, 20).map((r) => ({
+          id: r.id,
+          store: r.site.name,
+          title: r.item.title,
+          price: r.item.price,
+          currency: r.item.currency,
+          priceUsd: r.usd !== null ? Math.round(r.usd * 100) / 100 : null,
+          available: r.item.available,
+        })),
+      }),
+    })
+      .then(async (res) => {
+        const body = await res.json().catch(() => null);
+        if (id !== aiSeq.current) return;
+        if (!body || body.enabled === false) return setAi({ status: 'off' });
+        if (!res.ok || !Array.isArray(body.matches)) return setAi({ status: 'error', error: body?.error || 'La IA no respondió.' });
+        setAi({
+          status: 'ok',
+          advice: String(body.advice || ''),
+          matches: Object.fromEntries(body.matches.map((m: { id: string; match: MatchKind; reason: string }) => [m.id, { match: m.match, reason: m.reason }])),
+        });
+      })
+      .catch(() => id === aiSeq.current && setAi({ status: 'error', error: 'Sin conexión con la IA.' }));
+    // Solo cuando llegan publicaciones nuevas (o el dólar): no con cada tecla del precio
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, rate > 0]);
+
+  /** Mismo producto, parecido u otro: lo decide la IA si respondió; si no, las reglas por palabras */
+  const matchOf = (r: { id: string; same: boolean }): MatchKind =>
+    ai.status === 'ok' ? ai.matches[r.id]?.match ?? 'different' : r.same ? 'same' : 'different';
+  const reasonOf = (id: string) => (ai.status === 'ok' ? ai.matches[id]?.reason : undefined);
+
   // El resumen solo cuenta el mismo producto, con stock
-  const similar = rows.filter((r) => r.same && r.item.available !== false && r.usd !== null);
+  const similar = rows.filter((r) => matchOf(r) === 'same' && r.item.available !== false && r.usd !== null);
   const summary = summarizeCompetition(myPriceUsd, similar.map((r) => r.usd as number));
   const cheapest = summary ? similar.reduce((a, b) => ((a.usd as number) <= (b.usd as number) ? a : b)) : null;
   const storesWithSimilar = new Set(similar.map((r) => r.site.id)).size;
@@ -154,11 +216,40 @@ export function CompetitorPrices({
             </p>
           )}
 
+          {ai.status === 'loading' && (
+            <p className="flex items-center gap-2 text-sm text-gray-600" aria-live="polite">
+              <Sparkles className="h-4 w-4 animate-pulse text-gray-900" aria-hidden /> La IA está revisando cuáles son el mismo producto…
+            </p>
+          )}
+          {ai.status === 'ok' && ai.advice && (
+            <div className="rounded-xl border border-gray-200 p-4" aria-live="polite">
+              <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-500">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden /> Análisis con IA
+              </p>
+              <p className="mt-1 text-sm text-gray-800">{ai.advice}</p>
+            </div>
+          )}
+          {ai.status === 'error' && <p className="text-xs text-amber-700">{ai.error} Se muestra la comparación por palabras.</p>}
+          {!data.ai && rows.length > 0 && (
+            <p className="text-xs text-gray-500">
+              Comparación por palabras.{' '}
+              <Link href="/admin/competencia" className="underline">
+                Activá la IA
+              </Link>{' '}
+              para que reconozca colorways y versiones.
+            </p>
+          )}
+
           <ul className="divide-y divide-gray-100">
-            {data.sites.map(({ site, items, error: siteError, searchUrl }) => {
+            {data.sites.map(({ site, items, error: siteError, searchUrl }, si) => {
+              const RANK: Record<MatchKind, number> = { same: 2, similar: 1, different: 0 };
               const list = items
-                .map((item) => ({ item, usd: toUsd(item.price, item.currency, rate), same: sameProduct(title, item.title), score: similarity(title, item.title) }))
-                .sort((a, b) => Number(b.same) - Number(a.same) || b.score - a.score)
+                .map((item, ii) => {
+                  const id = listingId(si, ii);
+                  const match = matchOf({ id, same: sameProduct(title, item.title) });
+                  return { item, id, usd: toUsd(item.price, item.currency, rate), match, same: match === 'same', reason: reasonOf(id), score: similarity(title, item.title) };
+                })
+                .sort((a, b) => RANK[b.match] - RANK[a.match] || b.score - a.score)
                 .slice(0, 3);
               return (
                 <li key={site.id} className="py-3 first:pt-0">
@@ -183,14 +274,15 @@ export function CompetitorPrices({
                     <p className="mt-1 text-xs text-gray-500">No lo tienen publicado.</p>
                   ) : (
                     <ul className="mt-2 space-y-2">
-                      {list.map(({ item, usd, same }) => {
+                      {list.map(({ item, usd, same, match, reason }) => {
                         const diff = usd !== null && myPriceUsd > 0 ? (myPriceUsd - usd) / usd : null;
                         return (
                           <li key={item.url} className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-1.5', same ? 'bg-gray-50' : 'opacity-70')}>
                             <a href={item.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 basis-48 text-sm text-gray-800 hover:underline">
                               {item.title}
                               {item.available === false && <span className="ml-1.5 rounded bg-gray-200 px-1.5 py-0.5 text-[11px] text-gray-600">sin stock</span>}
-                              {!same && <span className="ml-1.5 text-[11px] text-gray-500">(otro modelo)</span>}
+                              {match !== 'same' && <span className="ml-1.5 text-[11px] text-gray-500">({MATCH_LABEL[match]})</span>}
+                              {reason && <span className="mt-0.5 block text-[11px] text-gray-500">{reason}</span>}
                             </a>
                             <span className="text-sm font-semibold tabular-nums text-gray-900">{priceText(item)}</span>
                             {item.currency === 'ARS' && usd !== null && <span className="text-xs tabular-nums text-gray-500">≈ {usdText(usd)}</span>}
