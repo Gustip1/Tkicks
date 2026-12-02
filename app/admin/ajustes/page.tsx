@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { revalidateHome } from '@/lib/admin/revalidateHome';
 import { ACCOUNT_NOTICE_SETTING_KEY } from '@/lib/accountNotice';
+import { PaymentAccountSettings } from '@/components/admin/PaymentAccountSettings';
 
 export default function AdminSettingsPage() {
   const [rate, setRate] = useState<number>(0);
@@ -198,6 +199,8 @@ export default function AdminSettingsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-gray-900">Ajustes Generales</h1>
+
+      <PaymentAccountSettings />
       
       <div className="bg-white shadow-sm rounded-lg p-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-4">Tipo de Cambio</h2>

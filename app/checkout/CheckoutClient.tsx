@@ -14,6 +14,7 @@ import { PAYMENT_SCOPE_LABELS, paymentGroup } from '@/lib/coupons';
 import { CardPayment, CardToken, ProvinceSelect } from '@/components/checkout/CardPayment';
 import { TransferInstructions } from '@/components/checkout/TransferInstructions';
 import { uploadProof } from '@/lib/images/prepareProof';
+import type { PaymentAccount } from '@/lib/paymentAccount';
 import { closeCheckoutLead, saveLead, waLink } from '@/lib/contact';
 import { CardInstallments, cardTotalArs, cardTotalUsd, CARD_BRAND_LABEL, cardBrandOf, canonicalProvince, surchargeLabel } from '@/lib/payments/card';
 import type { PaywayPublicConfig } from '@/lib/payments/payway';
@@ -38,10 +39,6 @@ import {
 type Step = 1 | 2;
 
 const WHATSAPP_NUMBER = '5492644802994';
-const PAYMENT_ALIAS_ARS = 'tkicks.sj';
-const PAYMENT_HOLDER = 'Gustavo Facundo Piñones Tello';
-const PAYMENT_ALIAS_USD = 'gusti.dolares';
-const CRYPTO_WALLET = '0x9f5e152b579263fbb2b88f976fa4bb4bbac21e20';
 
 const CARD_BRANDS = ['Visa', 'Mastercard', 'American Express'] as const;
 type CardBrand = (typeof CARD_BRANDS)[number];
@@ -92,7 +89,7 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
   const [cardBrandError, setCardBrandError] = useState(false);
   const [completedProofUploaded, setCompletedProofUploaded] = useState(false);
   // Transferencia: el pedido se confirma primero y recién después se muestran los datos para pagar
-  const [completedTransfer, setCompletedTransfer] = useState<{ orderId: string; totalUsd: number; totalArs: number } | null>(null);
+  const [completedTransfer, setCompletedTransfer] = useState<{ orderId: string; totalUsd: number; totalArs: number; account: PaymentAccount | null } | null>(null);
   // Identifica este checkout para guardar la "compra sin terminar" una sola vez y borrarla al pagar
   const checkoutRef = useRef<string>('');
   if (!checkoutRef.current && typeof window !== 'undefined') {
@@ -407,7 +404,7 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
       setCompletedPaymentMethod(checkout.paymentMethod);
       setCompletedProofUploaded(proofUploaded);
       if (checkout.paymentMethod === 'crypto_transfer') {
-        setCompletedTransfer({ orderId, totalUsd: discountedSubtotalUSD, totalArs: discountedSubtotalUSD * dolarOficial });
+        setCompletedTransfer({ orderId, totalUsd: discountedSubtotalUSD, totalArs: discountedSubtotalUSD * dolarOficial, account: data.paymentAccount ?? null });
       }
       finishCheckoutLead();
       setOrderComplete(true);
@@ -672,13 +669,7 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
             total y mandanos el comprobante.
           </p>
           <TransferInstructions
-            account={{
-              aliasArs: PAYMENT_ALIAS_ARS,
-              aliasUsd: PAYMENT_ALIAS_USD,
-              holder: PAYMENT_HOLDER,
-              cryptoWallet: CRYPTO_WALLET,
-              whatsappNumber: WHATSAPP_NUMBER,
-            }}
+            account={completedTransfer.account}
             orderId={completedTransfer.orderId}
             orderRef={completedOrderNumber || ''}
             totalUsd={completedTransfer.totalUsd}

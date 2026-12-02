@@ -6,6 +6,8 @@ import { createOrder, OrderRequestBody } from '@/lib/orders/create';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// El alias tiene que ser el último guardado: nada de respuestas de la base en caché
+export const fetchCache = 'force-no-store';
 
 /** Efectivo y transferencia. La tarjeta va por /api/payments/card */
 const METHODS = ['cash', 'crypto_transfer', 'installments_3'];
@@ -43,6 +45,7 @@ export async function POST(req: NextRequest) {
       orderId: created.order.id,
       orderNumber: created.order.order_number,
       discountAmount: created.discountAmount,
+      ...(body.paymentMethod === 'crypto_transfer' ? { paymentAccount: created.paymentAccount } : {}),
     });
   } catch (err: any) {
     console.error('[ORDERS] Unexpected error:', err);

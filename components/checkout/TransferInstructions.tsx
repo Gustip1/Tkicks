@@ -5,14 +5,9 @@ import { formatARS } from '@/lib/utils';
 import { trackEvent } from '@/lib/analytics/track';
 import { haptic } from '@/lib/haptics';
 import { PROOF_ACCEPT, uploadProof } from '@/lib/images/prepareProof';
+import { waLink } from '@/lib/contact';
+import { aliasLabel, type PaymentAccount } from '@/lib/paymentAccount';
 
-export interface TransferAccount {
-  aliasArs: string;
-  aliasUsd: string;
-  holder: string;
-  cryptoWallet: string;
-  whatsappNumber: string;
-}
 
 /** Un dato para copiar con un toque (alias, monto, billetera) */
 function CopyRow({ label, value, copyValue, mono = false }: { label: string; value: string; copyValue?: string; mono?: boolean }) {
@@ -63,7 +58,8 @@ export function TransferInstructions({
   totalUsd,
   totalArs,
 }: {
-  account: TransferAccount;
+  /** La cuenta que mandó el servidor al crear el pedido; null si no se pudo leer */
+  account: PaymentAccount | null;
   orderId: string;
   orderRef: string;
   totalUsd: number;
@@ -85,7 +81,7 @@ export function TransferInstructions({
     }
   };
 
-  const waText = encodeURIComponent(`Hola! Te mando el comprobante de la transferencia del pedido ${orderRef}.`);
+  const waText = `Hola! Te mando el comprobante de la transferencia del pedido ${orderRef}.`;
   const amountArs = formatARS(totalArs);
 
   return (
@@ -97,27 +93,45 @@ export function TransferInstructions({
       </div>
 
       <div className="divide-y divide-[#d6d6d6] border-y border-[#d6d6d6]">
-        <CopyRow label="Alias" value={account.aliasArs} />
+        {account ? (
+          <CopyRow label={aliasLabel(account.aliasArs)} value={account.aliasArs} />
+        ) : (
+          <div className="py-3.5">
+            <p className="text-[15px] text-gray-900">No pudimos cargar el alias. Tu pedido ya está reservado.</p>
+            <a
+              href={waLink(`Hola! Necesito el alias para pagar el pedido ${orderRef}.`)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="link-apple mt-1 inline-flex min-h-[44px] items-center text-[15px]"
+            >
+              Pedinos el alias por WhatsApp
+            </a>
+          </div>
+        )}
         <CopyRow label="Monto en pesos" value={amountArs} copyValue={String(Math.round(totalArs))} />
-        <div className="py-3.5">
-          <p className="text-[13px] text-gray-500">Titular de la cuenta</p>
-          <p className="text-[17px] font-semibold text-gray-900">{account.holder}</p>
-        </div>
+        {account && (
+          <div className="py-3.5">
+            <p className="text-[13px] text-gray-500">Titular de la cuenta</p>
+            <p className="text-[17px] font-semibold text-gray-900">{account.holder}</p>
+          </div>
+        )}
       </div>
 
-      <details className="faq-item group border-b border-[#d6d6d6] pb-1">
-        <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between text-[15px] text-primary [&::-webkit-details-marker]:hidden">
-          Pagar en dólares o con cripto
-          <span className="transition-transform duration-200 group-open:rotate-90" aria-hidden>
-            ›
-          </span>
-        </summary>
-        <div className="divide-y divide-[#d6d6d6]">
-          <CopyRow label="Alias en dólares" value={account.aliasUsd} />
-          <CopyRow label="USDT (red Ethereum, ERC20)" value={account.cryptoWallet} mono />
-          <p className="py-3 text-[14px] text-gray-500">En dólares o USDT el total es US$ {totalUsd.toFixed(2)}.</p>
-        </div>
-      </details>
+      {account && (account.aliasUsd || account.cryptoWallet) && (
+        <details className="faq-item group border-b border-[#d6d6d6] pb-1">
+          <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between text-[15px] text-primary [&::-webkit-details-marker]:hidden">
+            Pagar en dólares o con cripto
+            <span className="transition-transform duration-200 group-open:rotate-90" aria-hidden>
+              ›
+            </span>
+          </summary>
+          <div className="divide-y divide-[#d6d6d6]">
+            {account.aliasUsd && <CopyRow label={`${aliasLabel(account.aliasUsd)} en dólares`} value={account.aliasUsd} />}
+            {account.cryptoWallet && <CopyRow label="USDT (red Ethereum, ERC20)" value={account.cryptoWallet} mono />}
+            <p className="py-3 text-[14px] text-gray-500">En dólares o USDT el total es US$ {totalUsd.toFixed(2)}.</p>
+          </div>
+        </details>
+      )}
 
       <div>
         <p className="text-[17px] font-semibold text-gray-900">Mandanos el comprobante</p>
@@ -146,7 +160,7 @@ export function TransferInstructions({
               />
             </label>
             <a
-              href={`https://api.whatsapp.com/send?phone=${account.whatsappNumber}&text=${waText}`}
+              href={waLink(waText)}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackEvent('whatsapp_click', 'contact', { source: 'transfer_proof' })}

@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createServerSupabase } from '@/lib/supabase/server';
+import { loadPaymentAccount } from '@/lib/paymentAccount';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// El alias tiene que ser el último guardado: nada de respuestas de la base en caché
+export const fetchCache = 'force-no-store';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -81,8 +84,9 @@ export async function POST(
   if (auction.winner_user_id !== user.id) {
     return NextResponse.json({ error: 'Sólo el ganador puede iniciar el pago' }, { status: 403 });
   }
+  const paymentAccount = await loadPaymentAccount(sb);
   if (auction.winner_order_id) {
-    return NextResponse.json({ orderId: auction.winner_order_id, alreadyExists: true });
+    return NextResponse.json({ orderId: auction.winner_order_id, alreadyExists: true, paymentAccount });
   }
 
   const product: any = auction.product;
@@ -104,7 +108,7 @@ export async function POST(
       shipping_cost: 0,
       payment_method: 'bank_transfer',
       payment_status: 'pending',
-      payment_alias: 'tkicks.sj',
+      payment_alias: paymentAccount?.aliasArs ?? null,
     })
     .select('id, order_number')
     .single();
@@ -147,5 +151,5 @@ export async function POST(
     .update({ status: 'paid', winner_order_id: order.id })
     .eq('id', id);
 
-  return NextResponse.json({ orderId: order.id, orderNumber: order.order_number });
+  return NextResponse.json({ orderId: order.id, orderNumber: order.order_number, paymentAccount });
 }

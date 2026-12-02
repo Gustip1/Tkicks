@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { Check, AlertCircle, Truck, Store } from 'lucide-react';
 import { formatARS } from '@/lib/utils';
 import { createBrowserClient } from '@/lib/supabase/client';
+import { aliasLabel, type PaymentAccount } from '@/lib/paymentAccount';
+import { waLink } from '@/lib/contact';
 
 interface AuctionMin {
   id: string;
@@ -27,6 +29,8 @@ export default function PagarSubastaPage({ params }: { params: { id: string } })
   const [submitting, setSubmitting] = useState(false);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [orderNumber, setOrderNumber] = useState<string | null>(null);
+  // A dónde transferir: la manda el servidor al crear el pedido
+  const [account, setAccount] = useState<PaymentAccount | null>(null);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [proofUploading, setProofUploading] = useState(false);
   const [proofDone, setProofDone] = useState(false);
@@ -107,6 +111,7 @@ export default function PagarSubastaPage({ params }: { params: { id: string } })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Error');
+      setAccount(data.paymentAccount ?? null);
       setOrderId(data.orderId);
       setOrderNumber(data.orderNumber || data.orderId.slice(0, 8));
     } catch (e: any) {
@@ -234,8 +239,19 @@ export default function PagarSubastaPage({ params }: { params: { id: string } })
           <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-4 shadow-sm">
             <div>
               <p className="text-sm font-bold text-gray-500">Datos para transferir</p>
-              <p className="text-sm text-gray-700 mt-2">Alias: <span className="font-bold text-gray-900">tkicks.sj</span></p>
-              <p className="text-sm text-gray-700">Titular: <span className="font-bold text-gray-900">Gustavo Facundo Piñones Tello</span></p>
+              {account ? (
+                <>
+                  <p className="text-sm text-gray-700 mt-2">{aliasLabel(account.aliasArs)}: <span className="font-bold text-gray-900 break-all select-all">{account.aliasArs}</span></p>
+                  <p className="text-sm text-gray-700">Titular: <span className="font-bold text-gray-900">{account.holder}</span></p>
+                </>
+              ) : (
+                <p className="text-sm text-gray-700 mt-2">
+                  No pudimos cargar el alias.{' '}
+                  <a href={waLink(`Hola! Necesito el alias para pagar el pedido ${orderNumber}.`)} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                    Pedinos el alias por WhatsApp
+                  </a>
+                </p>
+              )}
               <p className="text-sm text-gray-700">Total: <span className="font-bold text-gray-900">{formatARS(Number(auction.current_price))}</span></p>
               <p className="text-xs text-gray-400 mt-2">Orden: {orderNumber}</p>
             </div>

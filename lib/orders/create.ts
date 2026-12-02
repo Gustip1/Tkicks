@@ -1,6 +1,7 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { CouponItem } from '@/lib/coupons';
 import { checkCoupon, findCoupon } from '@/lib/orders/coupon';
+import { loadPaymentAccount, PaymentAccount } from '@/lib/paymentAccount';
 
 /**
  * Alta de un pedido: valida, toma el precio real de la base (nunca el del
@@ -65,6 +66,8 @@ export type CreateOrderResult =
       discountAmount: number;
       couponCode: string | null;
       items: ResolvedItem[];
+      /** A dónde transferir, leída al crear el pedido; null si no se pudo leer */
+      paymentAccount: PaymentAccount | null;
     }
   | { ok: false; status: number; error: string };
 
@@ -221,6 +224,9 @@ export async function createOrder(
     }
   };
 
+  // La cuenta de este momento: queda guardada en el pedido y es la que ve el cliente
+  const paymentAccount = await loadPaymentAccount(supabase);
+
   // ── Pedido ──
   const { data: order, error: orderErr } = await writeOrder(supabase, {
     status: 'draft',
@@ -236,7 +242,7 @@ export async function createOrder(
     shipping_cost: 0,
     payment_method: body.paymentMethod,
     payment_status: 'pending',
-    payment_alias: 'tkicks.sj',
+    payment_alias: paymentAccount?.aliasArs ?? null,
     ...extra,
   });
 
@@ -291,7 +297,7 @@ export async function createOrder(
     return fail(409, 'El stock cambió mientras confirmábamos tu pedido. Actualizá el carrito e intentá de nuevo.');
   }
 
-  return { ok: true, order, subtotal, discountAmount, couponCode: appliedCouponCode, items: resolvedItems };
+  return { ok: true, order, subtotal, discountAmount, couponCode: appliedCouponCode, items: resolvedItems, paymentAccount };
 }
 
 /**
