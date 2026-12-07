@@ -1,4 +1,5 @@
 "use client";
+import { Pesos, Usd } from '@/components/ui/Money';
 import Link from 'next/link';
 import { useEffect, useId, useMemo, useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
@@ -1333,8 +1334,9 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
                 <div className="flex justify-between text-base pt-2 border-t border-gray-200">
                   <span className="text-gray-900 font-black ">Total</span>
                   <div className="text-right">
-                    <p className="text-gray-900 font-black">${totalUSD.toFixed(2)} USD</p>
-                    <p className="text-gray-900 font-black tabular-nums">{formatARS(totalARS)}</p>
+                    {/* El total rueda al aplicar un cupón o cambiar las cuotas */}
+                    <p className="text-gray-900 font-black tabular-nums"><Usd value={totalUSD} /> USD</p>
+                    <p className="text-gray-900 font-black tabular-nums"><Pesos value={totalARS} /></p>
                   </div>
                 </div>
                 {inInstallments && (

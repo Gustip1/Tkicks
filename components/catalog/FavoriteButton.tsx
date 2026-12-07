@@ -1,4 +1,5 @@
 "use client";
+import { HapticLayer } from '@/components/HapticLayer';
 import { useState } from 'react';
 import { Heart } from 'lucide-react';
 import { useFavoriteIds, useFavoritesStore } from '@/store/favorites';
@@ -29,7 +30,7 @@ export function FavoriteButton({
       aria-pressed={saved}
       aria-label={saved ? `Quitar ${title} de favoritos` : `Guardar ${title} en favoritos`}
       onClick={(e) => {
-        e.preventDefault();
+        // Sin preventDefault: ya no vive dentro de un link, y cancelaría la vibración en iPhone
         e.stopPropagation();
         const nowSaved = toggle(productId);
         setJustSaved(nowSaved);
@@ -44,6 +45,7 @@ export function FavoriteButton({
         strokeWidth={saved ? 0 : 1.8}
         aria-hidden
       />
+      <HapticLayer />
     </button>
   );
 }

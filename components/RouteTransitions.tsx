@@ -1,6 +1,7 @@
 "use client";
 import { usePathname } from 'next/navigation';
 import { ReactNode, useRef } from 'react';
+import { useProductNav, samePath } from '@/store/productNav';
 
 /**
  * Entrada suave al cambiar de página.
@@ -26,8 +27,20 @@ export function RouteTransitions({ children }: { children: ReactNode }) {
   // fijo a la pantalla se movía con el contenido.
   const inAdmin = pathname.startsWith('/admin');
 
+  // La ficha que se abre desde una tarjeta ya está en pantalla como vista previa
+  // (components/ProductPreview.tsx): no vuelve a entrar. Se decide una vez por
+  // página, para que la clase no cambie después y dispare la animación tarde.
+  const decided = useRef<{ path: string; enter: boolean } | null>(null);
+  if (decided.current?.path !== pathname) {
+    const pending = useProductNav.getState().pending;
+    decided.current = {
+      path: pathname,
+      enter: navigated.current && !(pending && samePath(pending.href, pathname)),
+    };
+  }
+
   return (
-    <div key={inAdmin ? 'admin' : pathname} className={!inAdmin && navigated.current ? 'page-enter' : undefined}>
+    <div key={inAdmin ? 'admin' : pathname} className={!inAdmin && decided.current.enter ? 'page-enter' : undefined}>
       {children}
     </div>
   );

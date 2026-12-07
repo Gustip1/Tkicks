@@ -1,4 +1,5 @@
 "use client";
+import { HapticLayer } from '@/components/HapticLayer';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Product, ProductVariant } from '@/types/db';
@@ -181,13 +182,15 @@ export function BuyBar({
             onClick={handleAdd}
             disabled={soldOut}
             className={cn(
-              'shrink-0 px-5 lg:px-10 py-3 rounded-full text-[17px] font-normal transition-[transform,background-color]',
+              'relative shrink-0 px-5 lg:px-10 py-3 rounded-full text-[17px] font-normal transition-[transform,background-color]',
               soldOut
                 ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
                 : 'bg-pricing text-white hover:bg-pricing-hover active:scale-95'
             )}
           >
             {soldOut ? 'Sin stock' : size ? 'Agregar' : 'Elegir talle'}
+            {/* Vibra solo cuando el toque agrega al carrito */}
+            {!soldOut && size && <HapticLayer />}
           </button>
         </div>
       </div>

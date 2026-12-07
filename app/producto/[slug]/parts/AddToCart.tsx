@@ -1,4 +1,5 @@
 "use client";
+import { HapticLayer } from '@/components/HapticLayer';
 import { useEffect, useMemo, useState } from 'react';
 import { Product, ProductVariant } from '@/types/db';
 import { Button } from '@/components/ui/button';
@@ -233,9 +234,11 @@ export function AddToCart({
       <Button
         onClick={handleAdd}
         disabled={!size || maxQty <= 0 || qty < 1 || qty > maxQty}
-        className="w-full py-3 md:py-4 text-sm md:text-base font-black shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
+        className="relative w-full py-3 md:py-4 text-sm md:text-base font-black shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {!size ? 'Elegí tu talle' : maxQty <= 0 ? 'Sin stock' : 'Agregar al carrito'}
+        {/* Vibración en iPhone al agregar (en Android la da haptic()) */}
+        <HapticLayer />
       </Button>
 
       {/* WhatsApp CTA */}

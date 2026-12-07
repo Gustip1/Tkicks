@@ -22,6 +22,8 @@ import { WhatsAppFab } from '@/components/layout/WhatsAppFab';
 import { HideOnAdmin } from '@/components/layout/HideOnAdmin';
 import { RevealObserver } from '@/components/RevealObserver';
 import { NavProgress } from '@/components/NavProgress';
+import { ProductPreview } from '@/components/ProductPreview';
+import { WebVitalsReporter } from '@/components/WebVitalsReporter';
 import { ContactRescue } from '@/components/contact/ContactRescue';
 import { TouchFeedback } from '@/components/TouchFeedback';
 import { StaleDeployReload } from '@/components/StaleDeployReload';
@@ -104,6 +106,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 <RouteTransitions>{children}</RouteTransitions>
                 <GiveawayClue />
               </SiteMain>
+              {/* La ficha que se está abriendo, mientras el servidor la arma */}
+              <ProductPreview />
               <HideOnAdmin>
                 <Footer />
                 <CartDrawer />
@@ -120,6 +124,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               </Suspense>
               <TouchFeedback />
               <StaleDeployReload />
+              <WebVitalsReporter />
             </AnalyticsProvider>
             </ProductViewsProvider>
             </ComingSoonProvider>

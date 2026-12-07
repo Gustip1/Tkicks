@@ -1,4 +1,5 @@
 "use client";
+import { HapticLayer } from '@/components/HapticLayer';
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Product } from '@/types/db';
@@ -47,7 +48,7 @@ export function QuickAdd({ product, price }: { product: Product; price: number }
         aria-label={`Agregar ${product.title} al carrito`}
         aria-haspopup={variants.length > 1 ? 'dialog' : undefined}
         onClick={(e) => {
-          e.preventDefault();
+          // Sin preventDefault: ya no vive dentro de un link, y cancelaría la vibración en iPhone
           e.stopPropagation();
           if (variants.length === 1) return add(variants[0].size as string);
           setEverOpened(true);
@@ -56,6 +57,7 @@ export function QuickAdd({ product, price }: { product: Product; price: number }
         className="card-action"
       >
         <Plus className="h-5 w-5" strokeWidth={2} aria-hidden />
+        {variants.length === 1 && <HapticLayer />}
       </button>
 
       {everOpened && (
@@ -72,9 +74,10 @@ export function QuickAdd({ product, price }: { product: Product; price: number }
                 key={v.size}
                 type="button"
                 onClick={() => add(v.size as string)}
-                className="min-h-[48px] rounded-[12px] border border-gray-200 bg-white px-2 text-[15px] text-gray-900 transition-[transform,border-color] duration-150 active:scale-[0.97] hover:border-gray-400"
+                className="relative min-h-[48px] rounded-[12px] border border-gray-200 bg-white px-2 text-[15px] text-gray-900 transition-[transform,border-color] duration-150 active:scale-[0.97] hover:border-gray-400"
               >
                 {v.size}
+                <HapticLayer />
               </button>
             ))}
           </div>

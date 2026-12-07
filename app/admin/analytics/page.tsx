@@ -8,6 +8,9 @@ import { isBotUserAgent } from '@/lib/analytics/bots';
 import { diagnose, Leak, SlugStatus } from '@/lib/analytics/diagnosis';
 import { cartJourney, CartProduct, CartTiming, ExitStage } from '@/lib/analytics/cart';
 import {
+  summarizeVitals, formatVital, VitalSummary, VitalKey, VITALS_EVENT, VITAL_LIMITS, VITALS_MIN_SAMPLES,
+} from '@/lib/analytics/vitals';
+import {
   RANGES, RangeKey, periodFor, sourceName, sectionName, LEGACY_EVENTS, StockStatus,
 } from '@/lib/analytics/dashboard';
 import {
@@ -185,6 +188,9 @@ interface Stats {
   cartTiming: CartTiming;
   exitStages: ExitStage[];
   exitPages: { label: string; sessions: number }[];
+
+  /** Fluidez medida en las visitas; en celular si hay mediciones suficientes */
+  vitals: { scope: 'mobile' | 'all'; rows: VitalSummary[] };
 }
 
 export default function AnalyticsPage() {
@@ -235,7 +241,15 @@ export default function AnalyticsPage() {
       const botSessions = new Set(visitsRaw.filter((v) => isBotUserAgent(v.user_agent)).map((v) => v.session_id));
       const prevBotSessions = new Set(prevVisitsRaw.filter((v) => isBotUserAgent(v.user_agent)).map((v) => v.session_id));
       const visits = visitsRaw.filter((v) => !botSessions.has(v.session_id));
-      const events = eventsRaw.filter((e) => !botSessions.has(e.session_id) && !LEGACY_EVENTS.has(e.event_name));
+      // Las mediciones de fluidez van aparte: no son algo que hizo la persona, así que
+      // no cuentan como actividad en el embudo ni en "dónde se van"
+      const humanEvents = eventsRaw.filter((e) => !botSessions.has(e.session_id));
+      const vitalRows = humanEvents.filter((e) => e.event_name === VITALS_EVENT);
+      const events = humanEvents.filter((e) => e.event_name !== VITALS_EVENT && !LEGACY_EVENTS.has(e.event_name));
+      const mobileVitals = summarizeVitals(vitalRows, 'mobile');
+      const vitals = mobileVitals.some((v) => v.p75 !== null)
+        ? { scope: 'mobile' as const, rows: mobileVitals }
+        : { scope: 'all' as const, rows: summarizeVitals(vitalRows) };
       const prevEvents = prevEventsRaw.filter((e) => !prevBotSessions.has(e.session_id));
 
       // ── Sesiones: una fila por sesión, priorizando la que tiene exited_at ──
@@ -418,6 +432,7 @@ export default function AnalyticsPage() {
         bySource, byDevice, byPage, viewedAvailable, viewedUnavailable, topSold, byDay, byHour, trend, otherEvents,
         leaks: diag.leaks, viewedNoAction,
         cartProducts, cartTiming: journey.timing, exitStages: journey.exitStages, exitPages: journey.exitPages.slice(0, 6),
+        vitals,
       });
     } catch (err) {
       console.error('Error cargando analíticas:', err);
@@ -707,6 +722,14 @@ function Dashboard({ s, prevLabel, singleDay }: { s: Stats; prevLabel: string; s
         )}
       </Card>
 
+      {/* ── Fluidez ── */}
+      <Card
+        title="¿Qué tan rápida se siente la web?"
+        help={`Medido en el ${s.vitals.scope === 'mobile' ? 'celular' : 'dispositivo'} de cada visita, no en una prueba. Cada número es lo que tardan 3 de cada 4 visitas.`}
+      >
+        <VitalsView rows={s.vitals.rows} />
+      </Card>
+
       <p className="px-1 text-[12px] leading-relaxed text-[#86868b]">
         Páginas por visita: {s.pagesPerSession.toFixed(1)}. No se cuentan tu sesión de administrador ni los robots
         {s.botsExcluded > 0 && <> ({fmtInt(s.botsExcluded)} visitas de robots descartadas en este período)</>}.
@@ -971,6 +994,59 @@ function CartTimingView({ t }: { t: CartTiming }) {
       <p className="mt-6 mb-3 text-[13px] font-semibold text-[#6e6e73]">Cuánto tardan desde que agregan</p>
       <BarList rows={t.buckets.map((b) => ({ key: b.label, label: b.label, value: b.count, extra: fmtPct(pct(b.count, t.people)) }))} />
     </>
+  );
+}
+
+const VITAL_TEXT: Record<VitalKey, { label: string; limit: string; poor: string }> = {
+  lcp: { label: 'Aparece la foto principal', limit: `hasta ${formatVital('lcp', VITAL_LIMITS.lcp.good)}`, poor: 'Lenta' },
+  inp: { label: 'Responde a un toque', limit: `hasta ${formatVital('inp', VITAL_LIMITS.inp.good)}`, poor: 'Lenta' },
+  cls: { label: 'Se mueve sola al cargar', limit: `hasta ${formatVital('cls', VITAL_LIMITS.cls.good)}`, poor: 'Se mueve mucho' },
+};
+
+function VitalsView({ rows }: { rows: VitalSummary[] }) {
+  const measured = rows.filter((r) => r.p75 !== null);
+  if (measured.length === 0) {
+    const most = Math.max(0, ...rows.map((r) => r.samples));
+    return (
+      <p className="text-[14px] leading-relaxed text-[#6e6e73]">
+        Todavía no hay mediciones suficientes en este período ({fmtInt(most)} de {VITALS_MIN_SAMPLES} necesarias).
+        Se empezaron a juntar cuando se publicó esta medición: probá con un período más largo o volvé en unos días.
+      </p>
+    );
+  }
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {rows.map((r) => {
+        const t = VITAL_TEXT[r.key];
+        return (
+          <div key={r.key} className="rounded-[14px] bg-[#f5f5f7] p-4">
+            <p className="text-[12px] font-semibold text-[#6e6e73]">{t.label}</p>
+            <p className="mt-2 text-[26px] leading-none font-semibold tracking-[-0.02em] tabular-nums">
+              {r.p75 === null ? 'Sin datos' : formatVital(r.key, r.p75)}
+            </p>
+            {r.p75 !== null && r.rating ? (
+              <p className="mt-1.5 text-[12px] text-[#6e6e73]">
+                {/* Estado con palabra, nunca sólo color */}
+                <span
+                  className={
+                    r.rating === 'good'
+                      ? 'font-semibold text-[#1d1d1f]'
+                      : r.rating === 'fair'
+                        ? 'font-semibold text-[#b25000]'
+                        : 'font-semibold text-red-600'
+                  }
+                >
+                  {r.rating === 'good' ? 'Bien' : r.rating === 'fair' ? 'Mejorable' : t.poor}
+                </span>
+                {' · '}lo bueno es {t.limit} · {fmtInt(r.samples)} mediciones
+              </p>
+            ) : (
+              <p className="mt-1.5 text-[12px] text-[#6e6e73]">{fmtInt(r.samples)} mediciones, faltan para mostrarlo</p>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

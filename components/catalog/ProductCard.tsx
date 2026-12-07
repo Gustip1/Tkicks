@@ -1,7 +1,7 @@
 "use client";
 import Link from 'next/link';
 import Image from 'next/image';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Product, subcategoryLabel } from '@/types/db';
 import { formatARS, cn } from '@/lib/utils';
 import { Ars, useDolarRate } from '@/components/DolarRateProvider';
@@ -13,6 +13,8 @@ import { FavoriteButton } from '@/components/catalog/FavoriteButton';
 import { QuickAdd } from '@/components/catalog/QuickAdd';
 import { Eye } from 'lucide-react';
 import { useProductViews } from '@/components/ProductViewsProvider';
+import { openProductPreview } from '@/lib/productPreview';
+import { thumbUrl } from '@/lib/images/thumbs';
 
 interface ProductCardProps {
   product: Product;
@@ -23,6 +25,8 @@ interface ProductCardProps {
 
 export function ProductCard({ product, size = 'normal', priority = false }: ProductCardProps) {
   const [imgError, setImgError] = useState(false);
+  // El marco de la foto: desde acá sale la foto cuando se abre la ficha
+  const mediaRef = useRef<HTMLDivElement>(null);
   // La segunda foto se pide recién al pasar el mouse: en el celular nunca se ve y
   // cada tarjeta la bajaba igual, el doble de datos para el 93% de las visitas.
   const [wantsSecondary, setWantsSecondary] = useState(false);
@@ -81,11 +85,32 @@ export function ProductCard({ product, size = 'normal', priority = false }: Prod
       // eran 15-21 llamadas al servidor por página que devolvían unos 200 bytes sin datos.
       prefetch={false}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') setWantsSecondary(true); }}
-      onClick={() => trackEvent('product_card_click', 'discovery', { slug: product.slug })}
+      onClick={(e) => {
+        trackEvent('product_card_click', 'discovery', { slug: product.slug });
+        // La ficha se abre al instante con lo que la tarjeta ya tiene (lib/productPreview.ts)
+        openProductPreview(
+          e,
+          {
+            href: `/producto/${product.slug}`,
+            slug: product.slug,
+            title: product.title,
+            category: product.category,
+            image: primary?.url && !imgError ? thumbUrl(primary.url) ?? primary.url : null,
+            photos: images.length,
+            eyebrow: comingSoon
+              ? `Próximo ingreso${comingSoonEta ? ` · ${comingSoonEta}` : ''}`
+              : hasSale ? 'Oferta' : product.is_new ? 'Nuevo' : product.category,
+            eyebrowTone: comingSoon ? 'new' : hasSale ? 'sale' : product.is_new ? 'new' : 'muted',
+            price: activePrice,
+            listPrice: hasSale ? Number(product.price) : null,
+          },
+          mediaRef.current,
+        );
+      }}
       className="group store-card flex flex-col h-full"
     >
       {/* ── Imagen (swap en hover): marco gris sobre blanco, blanco sobre la franja gris (store-media) ── */}
-      <div className="store-media relative w-full aspect-square overflow-hidden">
+      <div ref={mediaRef} className="store-media relative w-full aspect-square overflow-hidden">
         {(!primary?.url || imgError) && (
           <div className="absolute inset-0 flex items-center justify-center text-gray-300">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-6 h-6 sm:w-8 sm:h-8">

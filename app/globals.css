@@ -895,6 +895,70 @@ img {
   transition: transform 180ms var(--ease-out), opacity 220ms linear 160ms;
 }
 
+/* ════════════════════════════════════════════════════════════════════════════
+   APERTURA DE LA FICHA (lib/productPreview.ts, components/ProductPreview.tsx)
+   Al tocar una tarjeta la ficha se abre al instante con lo que la tarjeta ya
+   tiene. Con View Transitions la foto viaja desde la tarjeta; sin ellas, la
+   vista previa entra con un fundido corto.
+   ════════════════════════════════════════════════════════════════════════════ */
+.product-preview { animation: tk-preview-in 200ms var(--ease-out) both; }
+/* Con transición del navegador no hace falta la entrada propia */
+html[data-vt] .product-preview { animation: none; }
+@keyframes tk-preview-in {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+}
+.preview-bone { background: #f5f5f7; animation: tk-bone 900ms ease-in-out infinite alternate; }
+@keyframes tk-bone { to { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  .product-preview { animation: tk-fade 150ms ease-out both; }
+  .preview-bone { animation: none; }
+}
+
+/* El marco de la foto es una sola pieza entre la tarjeta, la vista previa y la ficha */
+html[data-preview-open] .preview-frame,
+html[data-preview-handoff] .pdp-hero-frame { view-transition-name: product-photo; }
+
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; }
+::view-transition-group(product-photo) {
+  animation-duration: 360ms;
+  animation-timing-function: var(--ease-in-out);
+  border-radius: 20px;
+  overflow: clip;
+}
+/* Al abrir: se ve solo el marco de destino, creciendo desde la tarjeta. La foto
+   cuadrada de la tarjeta coincide con el centro del marco 4:5 (el recorte deja
+   afuera las franjas grises), así no hay doble imagen a mitad de camino. */
+html[data-vt="open"]::view-transition-old(product-photo) { display: none; }
+html[data-vt="open"]::view-transition-new(product-photo) {
+  animation: none;
+  width: 100%; height: 100%;
+  object-fit: cover;
+}
+/* Al llegar la ficha real el marco ya está en su lugar: fundido corto */
+html[data-vt="handoff"]::view-transition-group(product-photo) { animation-duration: 200ms; }
+html[data-vt="handoff"]::view-transition-old(product-photo),
+html[data-vt="handoff"]::view-transition-new(product-photo) { animation-duration: 200ms; height: 100%; object-fit: cover; }
+
+/* Foto ampliada (PhotoSwipe, components/pdp/ImageCarousel.tsx): fondo blanco e
+   íconos en tinta, como la galería de apple.com. Con `.pswp.pswp--tkicks` le
+   gana a la hoja de estilos de la librería, que se carga después que esta. */
+.pswp.pswp--tkicks {
+  --pswp-bg: #ffffff;
+  --pswp-placeholder-bg: #ffffff;
+  --pswp-icon-color: #1d1d1f;
+  --pswp-icon-color-secondary: #ffffff;
+  --pswp-icon-stroke-color: #ffffff;
+  --pswp-icon-stroke-width: 1px;
+}
+.pswp.pswp--tkicks .pswp__top-bar { padding-top: env(safe-area-inset-top); height: calc(60px + env(safe-area-inset-top)); }
+.pswp.pswp--tkicks .pswp__counter {
+  color: #1d1d1f; text-shadow: none; opacity: 1;
+  font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums;
+  margin: 0 0 0 16px; height: 60px; line-height: 60px;
+}
+.pswp.pswp--tkicks .pswp__button { width: 52px; height: 60px; opacity: 1; }
+.pswp.pswp--tkicks .pswp__button:active { opacity: 0.6; }
+
 /* Cambio de paso en el checkout y paneles que aparecen al elegir una opción.
    Sin relleno al final: no deja un transform que rompa lo fijo de adentro. */
 .step-enter { animation: tk-step-in 260ms var(--ease-out) backwards; }

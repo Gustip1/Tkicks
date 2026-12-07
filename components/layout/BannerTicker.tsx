@@ -35,7 +35,7 @@ export function BannerTicker() {
   const item = items[i % items.length];
 
   return (
-    <div className="bg-parchment text-gray-900" role="region" aria-label="Novedades">
+    <div data-ticker className="bg-parchment text-gray-900" role="region" aria-label="Novedades">
       <div className="relative max-w-[1440px] mx-auto px-4 md:px-6 py-2 md:py-3 flex items-center justify-center min-h-[36px] md:min-h-[44px]">
         <p key={i} className="t-caption text-center animate-fadeIn whitespace-nowrap">
           <span className="md:hidden">{item.short}</span>

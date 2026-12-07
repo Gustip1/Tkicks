@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { Product, ProductVariant } from '@/types/db';
 import { formatCurrency, cn } from '@/lib/utils';
@@ -22,6 +22,7 @@ import { Eye, Shield, ShieldCheck, Truck, Banknote, CreditCard } from 'lucide-re
 import type { ProductViews } from '@/lib/productViews';
 import { getCardPriceMultiplier } from '@/lib/promo';
 import { extractFromDescription, garmentKind, parseSizeGuide } from '@/lib/sizeGuide';
+import { useProductNav, samePath } from '@/store/productNav';
 
 /**
  * Ficha de producto (parte interactiva). Los datos llegan resueltos desde el
@@ -53,6 +54,17 @@ export function ProductView({
     see(product.id);
   }, [product.id, see]);
 
+  // Llegó desde una tarjeta, con la vista previa ya en pantalla (lib/productPreview.ts):
+  // la ficha ocupa su lugar sin volver a entrar, y la foto arranca con la miniatura.
+  // Se decide una sola vez, al montar; en la carga directa siempre es null.
+  const preview = useRef<{ image: string | null } | null | undefined>(undefined);
+  if (preview.current === undefined) {
+    const pending = useProductNav.getState().pending;
+    preview.current =
+      pending && samePath(pending.href, `/producto/${product.slug}`) ? { image: pending.image } : null;
+  }
+  const fromPreview = preview.current !== null;
+
   const { rate: dolarOficial } = useDolarRate();
   const { active: promoOn } = useInstallmentsPromo();
   const { isComingSoon: comingSoonFlag, eta: comingSoonEta } = useComingSoon(product.id);
@@ -81,7 +93,7 @@ export function ProductView({
   }, [kind, product.size_guide, product.description, variants]);
 
   return (
-    <div className="max-w-7xl mx-auto animate-fadeIn bg-white min-h-screen overflow-x-hidden pb-24">
+    <div className={cn('max-w-7xl mx-auto bg-white min-h-screen overflow-x-hidden pb-24', !fromPreview && 'animate-fadeIn')}>
       {/* Breadcrumb */}
       <nav className="mb-4 md:mb-6 flex items-center gap-1.5 md:gap-2 text-xs md:text-sm text-gray-400 font-bold" aria-label="Ruta de navegación">
         <Link href="/" className="hover:text-gray-900 transition-colors">Inicio</Link>
@@ -98,6 +110,7 @@ export function ProductView({
         <div className="md:sticky md:top-20 md:self-start">
           <ImageCarousel
             images={product.images || []}
+            placeholder={preview.current?.image}
             action={<FavoriteButton productId={product.id} slug={product.slug} title={product.title} className="!h-11 !w-11" />}
             badge={
               // Lo primero que se ve de la ficha: que es original (como el "Autenticado" de OneKickz)
@@ -111,7 +124,7 @@ export function ProductView({
         {/* Product info section */}
         <div className="space-y-3 md:space-y-6">
           {/* Eyebrow + título, como la página "Comprar" de apple.com */}
-          <div className="hero-rise">
+          <div className={fromPreview ? undefined : 'hero-rise'}>
             {isComingSoon ? (
               <p className="t-caption font-semibold text-[#b64400]">
                 Próximo ingreso{comingSoonEta && ` · ${comingSoonEta}`}

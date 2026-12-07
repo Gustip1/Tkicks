@@ -1,4 +1,5 @@
 "use client";
+import { Count, Pesos, Usd } from '@/components/ui/Money';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
@@ -228,7 +229,7 @@ export function CartDrawer() {
                         <Minus className="w-3.5 h-3.5" />
                       </button>
                       <span className="w-8 text-center text-sm font-black text-gray-900 tabular-nums" aria-live="polite">
-                        {it.quantity}
+                        <Count value={it.quantity} />
                       </span>
                       <button
                         type="button"
@@ -248,12 +249,12 @@ export function CartDrawer() {
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="text-sm font-black text-gray-900">
-                    ${(it.price * it.quantity).toFixed(2)}
+                  <p className="text-sm font-black text-gray-900 tabular-nums">
+                    <Usd value={it.price * it.quantity} />
                     <span className="text-xs text-gray-400 ml-0.5">USD</span>
                   </p>
-                  <p className="text-xs font-bold text-gray-500 mt-0.5">
-                    {formatARS(it.price * it.quantity * dolarOficial)}
+                  <p className="text-xs font-bold text-gray-500 mt-0.5 tabular-nums">
+                    <Pesos value={it.price * it.quantity * dolarOficial} />
                   </p>
                 </div>
               </div>
@@ -273,15 +274,15 @@ export function CartDrawer() {
                     <dt className="font-semibold text-gray-900">Total</dt>
                     <dd className="text-right">
                       <span className="block text-[19px] font-semibold text-gray-900 tabular-nums">
-                        ${subtotalUSD.toFixed(2)}
+                        <Usd value={subtotalUSD} />
                         <span className="ml-0.5 text-xs font-normal text-gray-500">USD</span>
                       </span>
-                      <span className="block text-[15px] text-gray-700 tabular-nums">{formatARS(subtotalARS)} por transferencia o efectivo</span>
+                      <span className="block text-[15px] text-gray-700 tabular-nums"><Pesos value={subtotalARS} /> por transferencia o efectivo</span>
                     </dd>
                   </div>
                 </dl>
                 <p className={cn('mt-1.5 text-right text-[13px] tabular-nums', promoOn ? 'text-red-600' : 'text-gray-500')}>
-                  o 3 cuotas de {formatARS(installmentArs)}
+                  o 3 cuotas de <Pesos value={installmentArs} />
                   {promoOn ? ' sin interés' : ''} con tarjeta
                 </p>
 
