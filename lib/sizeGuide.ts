@@ -26,6 +26,78 @@ export interface SizeGuide {
   rows: SizeGuideRow[];
 }
 
+// ── Recomendación de calce ───────────────────────────────────────────────────
+// Va en el mismo campo `products.size_guide`, en la clave `fit`, junto a las
+// medidas: { rows: [...], fit: { advice: 'half_up', note: 'Horma angosta' } }.
+// La carga el dueño al editar el producto y se ve debajo de los talles.
+
+/** Qué talle pedir respecto del habitual */
+export type FitAdvice = 'normal' | 'half_up' | 'one_up' | 'half_down' | 'one_down';
+
+export interface SizeFit {
+  advice: FitAdvice | null;
+  /** Aclaración libre del dueño ("Horma angosta", "El 9 calza como un 8,5") */
+  note: string;
+}
+
+export const FIT_NOTE_MAX = 140;
+const FIT_ADVICE: FitAdvice[] = ['normal', 'half_up', 'one_up', 'half_down', 'one_down'];
+
+/** Lee la recomendación guardada; null si no hay ni opción ni aclaración. */
+export function parseSizeFit(value: unknown): SizeFit | null {
+  const raw = (value as { fit?: { advice?: unknown; note?: unknown } } | null)?.fit;
+  if (!raw || typeof raw !== 'object') return null;
+  const advice = FIT_ADVICE.includes(raw.advice as FitAdvice) ? (raw.advice as FitAdvice) : null;
+  const note = typeof raw.note === 'string' ? raw.note.replace(/\s+/g, ' ').trim().slice(0, FIT_NOTE_MAX) : '';
+  return advice || note ? { advice, note } : null;
+}
+
+/** Lo que se guarda en `products.size_guide`: las medidas, la recomendación, o null si no hay nada. */
+export function sizeGuideValue(guide: SizeGuide | null, fit: SizeFit | null): Record<string, unknown> | null {
+  const cleanFit = parseSizeFit({ fit });
+  if (!guide && !cleanFit) return null;
+  return { ...(guide ? { rows: guide.rows } : {}), ...(cleanFit ? { fit: cleanFit } : {}) };
+}
+
+/**
+ * Las opciones según el producto: en zapatillas se habla de puntos y medios
+ * puntos; en ropa, de talles enteros.
+ */
+export function fitOptions(sneakers: boolean): { value: FitAdvice; label: string }[] {
+  return sneakers
+    ? [
+        { value: 'normal', label: 'Calza normal' },
+        { value: 'half_up', label: 'Medio punto más' },
+        { value: 'one_up', label: 'Un punto más' },
+        { value: 'half_down', label: 'Medio punto menos' },
+        { value: 'one_down', label: 'Un punto menos' },
+      ]
+    : [
+        { value: 'normal', label: 'Calza normal' },
+        { value: 'one_up', label: 'Un talle más' },
+        { value: 'one_down', label: 'Un talle menos' },
+      ];
+}
+
+/** La recomendación como la lee el cliente: un titular corto y qué hacer. */
+export function fitText(fit: SizeFit | null, sneakers: boolean): { title: string; body: string } | null {
+  if (!fit) return null;
+  const unit = sneakers ? 'punto' : 'talle';
+  // En ropa no hay medios talles: una recomendación de medio punto vale como uno entero
+  const advice = !sneakers && fit.advice === 'half_up' ? 'one_up' : !sneakers && fit.advice === 'half_down' ? 'one_down' : fit.advice;
+  const usual = sneakers ? 'tu talle de siempre' : 'tu talle habitual';
+  const text: Record<FitAdvice, { title: string; body: string }> = {
+    normal: { title: 'Calza normal', body: `Pedí ${usual}.` },
+    half_up: { title: 'Calza chico', body: `Pedí medio ${unit} más que ${usual}.` },
+    one_up: { title: 'Calza chico', body: `Pedí un ${unit} más que ${usual}.` },
+    half_down: { title: 'Calza grande', body: `Pedí medio ${unit} menos que ${usual}.` },
+    one_down: { title: 'Calza grande', body: `Pedí un ${unit} menos que ${usual}.` },
+  };
+  const base = advice ? text[advice] : { title: 'Sobre el calce', body: '' };
+  const note = fit.note ? (/[.!?]$/.test(fit.note) ? fit.note : `${fit.note}.`) : '';
+  return { title: base.title, body: [base.body, note].filter(Boolean).join(' ') };
+}
+
 /**
  * Qué dibujo y qué explicación corresponde. Zapatillas y accesorios no llevan
  * guía de medidas. Los shorts están dentro de Pantalones: se reconocen por el nombre.

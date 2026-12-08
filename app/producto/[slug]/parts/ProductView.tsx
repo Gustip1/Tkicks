@@ -21,7 +21,7 @@ import { GiveawayInlinePriceClue, getProductClueInfo } from '@/components/giveaw
 import { Eye, Shield, ShieldCheck, Truck, Banknote, CreditCard } from 'lucide-react';
 import type { ProductViews } from '@/lib/productViews';
 import { getCardPriceMultiplier } from '@/lib/promo';
-import { extractFromDescription, garmentKind, parseSizeGuide } from '@/lib/sizeGuide';
+import { extractFromDescription, garmentKind, parseSizeFit, parseSizeGuide } from '@/lib/sizeGuide';
 import { useProductNav, samePath } from '@/store/productNav';
 
 /**
@@ -279,7 +279,7 @@ export function ProductView({
 
           {/* Add to cart section */}
           <div id="comprar-section" className="py-2 md:py-4 scroll-mt-24">
-            <AddToCart product={product} variants={variants} guide={guide} kind={kind} />
+            <AddToCart product={product} variants={variants} guide={guide} kind={kind} fit={parseSizeFit(product.size_guide)} />
           </div>
 
           {/* Hacer una oferta — la alternativa, después de la compra directa. Se activa desde /admin/ajustes */}

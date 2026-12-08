@@ -13,7 +13,10 @@ import { GarmentIcon } from '@/components/pdp/GarmentDiagram';
 import { SizeGuide } from '@/components/pdp/SizeGuide';
 import { LeadSheet } from '@/components/contact/LeadSheet';
 import { markWhatsAppIntent, waLink as businessWaLink } from '@/lib/contact';
-import { formatCm, rowFor, waistStyle, type GarmentKind, type SizeGuide as SizeGuideData } from '@/lib/sizeGuide';
+import { formatCm, fitText, rowFor, waistStyle, type GarmentKind, type SizeFit, type SizeGuide as SizeGuideData } from '@/lib/sizeGuide';
+import { SneakerSizeGuide } from '@/components/pdp/SneakerSizeGuide';
+import { formatSize, readSneakerSize, sizeLineFor, sizeSummary, tableWindow, type SneakerSize } from '@/lib/sneakerSizes';
+import { Ruler } from 'lucide-react';
 
 
 export function AddToCart({
@@ -21,6 +24,7 @@ export function AddToCart({
   variants,
   guide = null,
   kind = null,
+  fit = null,
 }: {
   product: Product;
   variants: ProductVariant[];
@@ -28,6 +32,8 @@ export function AddToCart({
   guide?: SizeGuideData | null;
   /** Qué maqueta corresponde; null en zapatillas */
   kind?: GarmentKind | null;
+  /** Recomendación de calce cargada en el admin */
+  fit?: SizeFit | null;
 }) {
   const [size, setSize] = useState<string>('');
   const [guideOpen, setGuideOpen] = useState(false);
@@ -84,6 +90,27 @@ export function AddToCart({
     trackEvent('size_guide_open', 'discovery', { slug: product.slug });
   };
 
+  // Zapatillas: cada talle US trae su talle argentino y sus cm de la tabla de
+  // Nike (lib/sneakerSizes.ts). Un talle que no es US (un "42") queda como está.
+  const isSneaker = product.category === 'sneakers';
+  const sneakerSizes = useMemo(() => {
+    const map = new Map<string, SneakerSize>();
+    if (!isSneaker) return map;
+    const line = sizeLineFor(product.title);
+    for (const v of variants) {
+      const s = readSneakerSize(v.size, line);
+      if (s) map.set(v.size, s);
+    }
+    return map;
+  }, [isSneaker, product.title, variants]);
+  const sneakerSize = sneakerSizes.get(guideSize) ?? null;
+  const sneakerRows = useMemo(() => {
+    const all = [...sneakerSizes.values()];
+    return all.length ? tableWindow(all, all[0].line) : [];
+  }, [sneakerSizes]);
+  const sneakerInStock = variants.filter((v) => Number(v.stock) > 0).map((v) => sneakerSizes.get(v.size)?.us).filter(Boolean) as string[];
+  const fitAdvice = fitText(fit, isSneaker);
+
   const handleAdd = () => {
     if (!size) return;
     if (maxQty <= 0) return;
@@ -136,6 +163,12 @@ export function AddToCart({
               `}
             >
               {v.size}
+              {/* Zapatillas: el talle argentino a la vista, sin abrir nada */}
+              {sneakerSizes.has(v.size) && (
+                <span className={`mt-0.5 block text-[11px] leading-none font-normal tabular-nums ${v.stock > 0 ? 'text-gray-500' : 'text-gray-300'}`}>
+                  ARG {formatSize(sneakerSizes.get(v.size)!.arg)}
+                </span>
+              )}
               {v.stock <= 0 && (
                 <div className="absolute inset-0 flex items-center justify-center">
                   <div className="w-full h-0.5 bg-gray-300 rotate-45" />
@@ -171,6 +204,33 @@ export function AddToCart({
               <span className="link-apple mt-1 text-[14px] leading-tight">Guía de talles</span>
             </span>
           </button>
+        )}
+        {/* Zapatillas: talle argentino y cm del talle elegido, y la tabla completa */}
+        {sneakerRows.length > 0 && (
+          <button
+            type="button"
+            onClick={openGuide}
+            aria-haspopup="dialog"
+            className="mt-3 flex w-full min-h-[56px] items-center gap-3 rounded-[14px] bg-[#f5f5f7] px-3 py-2.5 text-left transition-transform duration-150 ease-apple active:scale-[0.98]"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-white text-gray-900">
+              <Ruler className="h-5 w-5" strokeWidth={1.8} aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className={`block truncate text-[15px] leading-tight tabular-nums ${sneakerSize ? 'font-semibold text-gray-900' : 'text-gray-600'}`}>
+                {sneakerSize
+                  ? `US ${sneakerSize.us} · ${sizeSummary(sneakerSize)}`
+                  : 'Elegí un talle para ver su equivalencia'}
+              </span>
+              <span className="link-apple mt-1 text-[14px] leading-tight">Guía de talles</span>
+            </span>
+          </button>
+        )}
+        {/* Cómo calza, según lo cargó el dueño para este producto */}
+        {fitAdvice && (
+          <p className="mt-3 text-[15px] leading-[1.4] text-gray-600">
+            <span className="font-semibold text-gray-900">{fitAdvice.title}.</span> {fitAdvice.body}
+          </p>
         )}
         {/* Quien no encuentra su talle se iba sin decir nada: ahora pregunta */}
         <button
@@ -272,6 +332,18 @@ export function AddToCart({
         waText={({ extra }) => `Hola! Busco *${product.title}*${extra ? ` en talle *${extra}*` : ' en otro talle'}. ¿Lo pueden conseguir?\n${productUrl}`}
         source="size_missing"
       />
+
+      {sneakerRows.length > 0 && (
+        <SneakerSizeGuide
+          open={guideOpen}
+          onClose={() => setGuideOpen(false)}
+          rows={sneakerRows}
+          available={sneakerInStock}
+          selected={sneakerSize?.us ?? null}
+          productTitle={product.title}
+          fit={fitAdvice}
+        />
+      )}
 
       {showGuide && guide && kind && (
         <SizeGuide

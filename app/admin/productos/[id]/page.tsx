@@ -13,7 +13,8 @@ import {
   guideForSizes,
   isMissingSizeGuideColumn,
 } from '@/components/admin/SizeGuideEditor';
-import { extractFromDescription, garmentKind, parseSizeGuide, waistStyle, type SizeGuide } from '@/lib/sizeGuide';
+import { extractFromDescription, garmentKind, parseSizeFit, parseSizeGuide, sizeGuideValue, waistStyle, type SizeFit, type SizeGuide } from '@/lib/sizeGuide';
+import { FitAdviceEditor } from '@/components/admin/FitAdviceEditor';
 import { Save, Trash2, ArrowLeft, Eye, Package } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
@@ -49,6 +50,8 @@ export default function EditProductPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [sizeGuide, setSizeGuide] = useState<SizeGuide | null>(null);
+  // Recomendación de calce: va en el mismo campo que las medidas (size_guide.fit)
+  const [fit, setFit] = useState<SizeFit | null>(null);
   // Si la base todavía no tiene products.size_guide (falta la migración), el
   // producto se guarda igual, sin la guía
   const [hasGuideColumn, setHasGuideColumn] = useState(true);
@@ -111,6 +114,7 @@ export default function EditProductPage() {
         setIsNew(!!p.is_new);
         setActive(p.active);
         setSizeGuide(parseSizeGuide(p.size_guide));
+        setFit(parseSizeFit(p.size_guide));
         setHasGuideColumn('size_guide' in p);
       }
       setVariants((v || []) as any);
@@ -160,7 +164,7 @@ export default function EditProductPage() {
 
       let guideSaved = hasGuideColumn;
       let { error: pErr } = hasGuideColumn
-        ? await update({ ...fields, size_guide: guide })
+        ? await update({ ...fields, size_guide: sizeGuideValue(guide, fit) })
         : await update(fields);
 
       // Falta la columna (no se corrió la migración): se guarda el resto igual.
@@ -509,7 +513,12 @@ export default function EditProductPage() {
           {/* Variants card */}
           <div className="bg-white rounded-2xl border border-gray-200 p-4 md:p-6">
             <h2 className="font-semibold text-gray-900 mb-4">Variantes (talles y stock)</h2>
-            <VariantEditor value={variants as any} onChange={setVariants as any} />
+            <VariantEditor value={variants as any} onChange={setVariants as any} sneakers={category === 'sneakers'} title={title} />
+          </div>
+
+          {/* Recomendación de talle */}
+          <div className="bg-white rounded-2xl border border-gray-200 p-4 md:p-6">
+            <FitAdviceEditor value={fit} onChange={setFit} sneakers={category === 'sneakers'} disabled={!hasGuideColumn} />
           </div>
 
           {/* Size guide card */}
@@ -525,7 +534,7 @@ export default function EditProductPage() {
               columnMissing={!hasGuideColumn}
               unavailableMessage={
                 category === 'sneakers'
-                  ? 'Las zapatillas no llevan guía de medidas.'
+                  ? 'Las zapatillas usan la tabla de talles de Nike: el talle argentino y los cm salen solos en la ficha.'
                   : 'Los accesorios no llevan guía de medidas.'
               }
             />
