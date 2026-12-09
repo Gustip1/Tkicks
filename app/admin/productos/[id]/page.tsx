@@ -4,6 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { ImageUploader, UploadedImage } from '@/components/admin/ImageUploader';
 import { VariantEditor } from '@/components/admin/VariantEditor';
+import { ProductSales } from '@/components/admin/ProductSales';
 import {
   SizeGuideEditor,
   INVALID_MEASURE,
@@ -47,6 +48,10 @@ export default function EditProductPage() {
   const [isNew, setIsNew] = useState<boolean>(false);
   const [active, setActive] = useState(true);
   const [variants, setVariants] = useState<any[]>([]);
+  // Talles y stock como están guardados: las ventas se marcan sobre esto, no sobre lo que se está editando
+  const [savedVariants, setSavedVariants] = useState<{ size: string; stock: number }[]>([]);
+  // Cambia cuando una venta descuenta stock: el editor de talles se vuelve a armar con el número nuevo
+  const [variantsVersion, setVariantsVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [sizeGuide, setSizeGuide] = useState<SizeGuide | null>(null);
@@ -61,6 +66,12 @@ export default function EditProductPage() {
   const [costPrev, setCostPrev] = useState<ProductCost | null>(null);
   const [costErr, setCostErr] = useState<string | null>(null);
   const [costsReady, setCostsReady] = useState(true);
+
+  // ¿Se tocaron talles o stock y todavía no se guardó?
+  const variantsDirty = useMemo(() => {
+    const norm = (list: any[]) => list.map((v) => `${String(v?.size ?? '').trim()}=${Number(v?.stock || 0)}`).sort().join('|');
+    return norm(variants) !== norm(savedVariants);
+  }, [variants, savedVariants]);
 
   const sizes = useMemo(
     () => variants.map((v: any) => String(v?.size ?? '').trim()).filter(Boolean),
@@ -118,6 +129,7 @@ export default function EditProductPage() {
         setHasGuideColumn('size_guide' in p);
       }
       setVariants((v || []) as any);
+      setSavedVariants(((v || []) as any[]).map((x) => ({ size: String(x.size ?? ''), stock: Number(x.stock || 0) })));
       setLoading(false);
     })();
   }, [id, supabase]);
@@ -206,6 +218,7 @@ export default function EditProductPage() {
           variants.map((v: any) => ({ product_id: id, size: v.size, stock: Number(v.stock || 0) }))
         );
       }
+      setSavedVariants(variants.map((v: any) => ({ size: String(v.size ?? ''), stock: Number(v.stock || 0) })));
       
       if (guideSaved || !guide) {
         setSuccess(true);
@@ -513,7 +526,26 @@ export default function EditProductPage() {
           {/* Variants card */}
           <div className="bg-white rounded-2xl border border-gray-200 p-4 md:p-6">
             <h2 className="font-semibold text-gray-900 mb-4">Variantes (talles y stock)</h2>
-            <VariantEditor value={variants as any} onChange={setVariants as any} sneakers={category === 'sneakers'} title={title} />
+            <VariantEditor key={variantsVersion} value={variants as any} onChange={setVariants as any} sneakers={category === 'sneakers'} title={title} />
+          </div>
+
+          {/* Marcar como vendido, talle por talle */}
+          <div className="bg-white rounded-2xl border border-gray-200 p-4 md:p-6">
+            <ProductSales
+              product={{ id, title, price: Number(price), sale_price: salePrice !== '' ? Number(salePrice) : null }}
+              variants={savedVariants}
+              unsaved={variantsDirty}
+              cost={costPrev ? Number(costPrev.cost_usd) : null}
+              onSold={(sale) => {
+                if (!sale.stock_discounted || !sale.size) return;
+                // El stock ya bajó en la base: el formulario tiene que mostrar lo mismo,
+                // para que un "Guardar" posterior no lo pise con el número viejo
+                const less = (list: any[]) => list.map((v) => (String(v.size) === sale.size ? { ...v, stock: Math.max(0, Number(v.stock || 0) - 1) } : v));
+                setVariants((list) => less(list));
+                setSavedVariants((list) => less(list));
+                setVariantsVersion((n) => n + 1);
+              }}
+            />
           </div>
 
           {/* Recomendación de talle */}

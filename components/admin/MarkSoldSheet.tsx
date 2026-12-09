@@ -20,6 +20,7 @@ type Variant = { size: string; stock: number };
 export function MarkSoldSheet({
   product,
   cost,
+  initialSize,
   onClose,
   onSaved,
 }: {
@@ -27,6 +28,8 @@ export function MarkSoldSheet({
   product: { id: string; title: string; price: number; sale_price?: number | string | null } | null;
   /** Costo cargado del producto, si hay */
   cost: number | null;
+  /** Talle ya elegido (cuando se abre desde la fila de un talle, dentro del producto) */
+  initialSize?: string | null;
   onClose: () => void;
   onSaved: (sale: Sale) => void;
 }) {
@@ -38,7 +41,10 @@ export function MarkSoldSheet({
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Al abrir: formulario limpio con lo que ya se sabe del producto, y sus talles
+  // Al abrir: formulario limpio con lo que ya se sabe del producto, y sus talles.
+  // Depende del producto que se abre, no del objeto: si la página de atrás se
+  // vuelve a dibujar, lo que se estaba escribiendo no se pierde.
+  const productId = product?.id ?? null;
   useEffect(() => {
     if (!product) return;
     const sale = product.sale_price != null && Number(product.sale_price) > 0 ? Number(product.sale_price) : Number(product.price);
@@ -57,23 +63,33 @@ export function MarkSoldSheet({
         const list = ((data ?? []) as Variant[]).filter((v) => String(v.size ?? '').trim() !== '');
         setVariants(list);
         const inStock = list.filter((v) => Number(v.stock) > 0);
-        // Un solo talle (o uno solo con stock): viene elegido
-        const only = list.length === 1 ? list[0] : inStock.length === 1 ? inStock[0] : null;
+        // El talle desde el que se abrió; si no, un solo talle (o uno solo con stock) viene elegido
+        const asked = initialSize ? list.find((v) => v.size === initialSize) : null;
+        const only = asked ?? (list.length === 1 ? list[0] : inStock.length === 1 ? inStock[0] : null);
         if (only) setForm((f) => ({ ...f, size: only.size, discountStock: Number(only.stock) > 0 }));
       });
     return () => {
       cancelled = true;
     };
-  }, [product, cost, supabase]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productId, initialSize, supabase]);
 
   const set = (patch: Partial<SaleForm>) => setForm((f) => ({ ...f, ...patch }));
   const sizes = (variants ?? []).map((v) => v.size);
   const stockOf = (size: string) => Number(variants?.find((v) => v.size === size)?.stock ?? 0);
   const hasStock = form.size ? stockOf(form.size) > 0 : false;
   const result = saleProfit(form.cost, form.price);
+  // Qué queda después de esta venta: el dueño tiene que verlo antes de guardar
+  const discounting = sizes.length > 0 && Boolean(form.size) && hasStock && form.discountStock;
+  const leftInSize = form.size ? stockOf(form.size) - (discounting ? 1 : 0) : 0;
+  const leftInProduct = (variants ?? []).reduce((sum, v) => sum + Number(v.stock || 0), 0) - (discounting ? 1 : 0);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Dentro del producto esta hoja vive adentro del formulario de edición: sin
+    // esto, guardar la venta también guardaba el producto y pisaba el stock
+    // recién descontado con el número viejo
+    e.stopPropagation();
     if (!product || saving || variants === null) return;
     const found = saleErrors(form, { sizes, today: todayAR() });
     setErrors(found);
@@ -266,6 +282,15 @@ export function MarkSoldSheet({
                     ? 'Destildalo si fue una compra hecha en la web: ese pedido ya descontó el stock.'
                     : 'Ese talle ya está sin stock (por ejemplo, por un pedido de la web): no hay nada que descontar.'}
                 </span>
+                {discounting && (
+                  <span className="mt-1 block text-[13px] font-medium text-gray-900">
+                    {leftInSize > 0
+                      ? `Después de esta venta ${leftInSize === 1 ? 'queda 1 unidad' : `quedan ${leftInSize} unidades`} del talle ${form.size}.`
+                      : leftInProduct > 0
+                        ? `El talle ${form.size} queda sin stock; el producto sigue a la venta con los otros talles.`
+                        : 'Era la última unidad: el producto queda agotado en la web.'}
+                  </span>
+                )}
               </span>
             </label>
           )}
@@ -289,6 +314,8 @@ export function MarkSoldSheet({
               {failure}
             </p>
           )}
+
+          <p className="text-[13px] leading-snug text-gray-500">Cada venta es una unidad. Si vendiste dos, cargala dos veces: en la planilla queda una fila por cada una.</p>
 
           <div className="flex flex-col gap-1 sm:flex-row-reverse sm:gap-3">
             <button type="submit" disabled={saving || variants === null} className="btn-apple w-full sm:w-auto sm:min-w-[200px] disabled:opacity-60">
