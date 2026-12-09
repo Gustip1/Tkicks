@@ -17,9 +17,13 @@ import { BillingAddress, CardBrand, CardInstallments, phoneWithCountry, province
  * - PAYWAY_BRANDS (opcional): marcas habilitadas, por defecto "visa,mastercard,amex".
  * - PAYWAY_MASTERCARD_ID (opcional): código de Mastercard en tu sitio, por defecto 104.
  * - PAYWAY_INSTALLMENTS_3 (opcional): código de plan que se manda a Payway cuando
- *   el cliente elige 3 cuotas. Por defecto 13 = Cuota MiPyME 3 (ex Cuota Simple /
- *   Ahora 3), el plan que tiene habilitado Tkicks (nov 2026). El plan común de
- *   3 cuotas del sitio es 3.
+ *   el cliente elige 3 cuotas con recargo. Por defecto 13 = Cuota MiPyME 3 (ex
+ *   Cuota Simple / Ahora 3).
+ * - PAYWAY_INSTALLMENTS_3_PROMO (opcional): el plan de las 3 cuotas mientras la
+ *   promo "3 cuotas sin interés" está activa. Por defecto 3 = el plan común de
+ *   3 cuotas de Payway (pedido del dueño, dic 2026: la promo no va por MiPyME).
+ *   Si el banco lo rechaza porque el sitio no lo tiene habilitado, poner 13 acá
+ *   vuelve a MiPyME sin tocar código.
  * - PAYWAY_INSTALLMENTS_6 (opcional): lo mismo para 6 cuotas. Por defecto 16 =
  *   Cuota MiPyME 6.
  * - PAYWAY_CYBERSOURCE=off (opcional): apaga el control de fraude. El sitio de
@@ -112,6 +116,8 @@ interface ServerConfig {
   methodIds: Record<CardBrand, number>;
   /** Código de cuotas que se manda a Payway por cada opción del checkout */
   installmentsCode: Record<CardInstallments, number>;
+  /** Código de las 3 cuotas mientras la promo sin interés está activa */
+  promoThreeCode: number;
   cybersource: boolean;
   sandbox: boolean;
 }
@@ -134,9 +140,24 @@ export function paywayServerConfig(): ServerConfig | null {
       3: Number(env('PAYWAY_INSTALLMENTS_3')) || 13,
       6: Number(env('PAYWAY_INSTALLMENTS_6')) || 16,
     },
+    promoThreeCode: Number(env('PAYWAY_INSTALLMENTS_3_PROMO')) || 3,
     cybersource: cybersourceOn(),
     sandbox: !isProduction(),
   };
+}
+
+/**
+ * Plan que se le pide a Payway. Las 3 cuotas van por Cuota MiPyME 3 cuando
+ * llevan recargo y por el plan común de 3 cuotas cuando la promo sin interés
+ * está activa. 1 pago y 6 cuotas (Cuota MiPyME 6) no dependen de la promo.
+ */
+export function paywayPlanCode(
+  cfg: Pick<ServerConfig, 'installmentsCode' | 'promoThreeCode'>,
+  installments: CardInstallments,
+  promoOn: boolean
+): number {
+  if (installments === 3 && promoOn) return cfg.promoThreeCode;
+  return cfg.installmentsCode[installments];
 }
 
 export interface PaywayPayment {
@@ -168,6 +189,8 @@ export interface ChargeInput {
   /** En pesos, ya redondeado */
   amountArs: number;
   installments: CardInstallments;
+  /** Promo "3 cuotas sin interés" activa al cobrar: decide el plan de las 3 cuotas */
+  promoOn: boolean;
   customer: { id: string; email: string };
   description: string;
   /** Datos para el control de fraude (Cybersource, vertical Retail) */
@@ -341,7 +364,7 @@ export async function chargeCard(input: ChargeInput): Promise<ChargeResult> {
     // Payway recibe el monto en centavos
     amount: Math.round(input.amountArs * 100),
     currency: 'ARS',
-    installments: cfg.installmentsCode[input.installments],
+    installments: paywayPlanCode(cfg, input.installments, input.promoOn),
     description: input.description.slice(0, 50),
     payment_type: 'single',
     sub_payments: [],
@@ -405,7 +428,7 @@ export function paymentSummary(payment: PaywayPayment | null) {
     authorization_code: payment.status_details?.card_authorization_code || null,
     reason: payment.status_details?.error?.reason?.description ?? null,
     fraud_decision: payment.fraud_detection?.status?.decision ?? null,
-    // Código de plan que confirmó Payway (13 = Cuota MiPyME 3, 16 = Cuota MiPyME 6)
+    // Código de plan que confirmó Payway (13 = Cuota MiPyME 3, 16 = Cuota MiPyME 6, 3 = plan común)
     plan: payment.installments,
     date: payment.date ?? null,
   };

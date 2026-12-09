@@ -178,6 +178,7 @@ export async function POST(req: NextRequest) {
     brand,
     amountArs,
     installments,
+    promoOn,
     customer: {
       id: (body.contact.document || '').replace(/\D/g, '').slice(0, 20) || 'invitado',
       email: body.contact.email.trim().toLowerCase(),

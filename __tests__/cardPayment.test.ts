@@ -10,7 +10,7 @@ import {
   parseExpiry,
   sameCharge,
 } from '../lib/payments/card';
-import { chargeCard, paywayPublicConfig, paywayServerConfig, rejectionMessage } from '../lib/payments/payway';
+import { chargeCard, paywayPlanCode, paywayPublicConfig, paywayServerConfig, rejectionMessage } from '../lib/payments/payway';
 
 describe('precio con tarjeta (reglas del dueño)', () => {
   it('1 pago sin recargo, con o sin promo', () => {
@@ -131,6 +131,7 @@ describe('Payway', () => {
     brand: 'visa' as const,
     amountArs: 330000,
     installments: 3 as const,
+    promoOn: false,
     customer: { id: '25123456', email: 'a@b.com' },
     description: 'Tkicks 1 producto',
   };
@@ -144,7 +145,7 @@ describe('Payway', () => {
     const r = await chargeCard(input);
     expect(r.kind).toBe('approved');
     const sent = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
-    // 3 cuotas van por Cuota MiPyME 3 (código 13)
+    // 3 cuotas con recargo van por Cuota MiPyME 3 (código 13)
     expect(sent).toMatchObject({ amount: 33000000, installments: 13, payment_method_id: 1, currency: 'ARS', site_transaction_id: 'pedido-1' });
   });
 
@@ -263,7 +264,7 @@ describe('facturación y control de fraude', () => {
       new Response(JSON.stringify({ id: 9, site_transaction_id: 'p', status: 'approved', installments: 13 }), { status: 200 })
     );
     await chargeCard({
-      siteTransactionId: 'p', token: 't', bin: '450799', brand: 'visa', amountArs: 1000, installments: 3,
+      siteTransactionId: 'p', token: 't', bin: '450799', brand: 'visa', amountArs: 1000, installments: 3, promoOn: false,
       customer: { id: '1', email: 'a@b.com' }, description: 'x', fraud,
     });
     const sent = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
@@ -273,7 +274,7 @@ describe('facturación y control de fraude', () => {
     process.env.PAYWAY_CYBERSOURCE = 'off';
     fetchMock.mockClear();
     await chargeCard({
-      siteTransactionId: 'p', token: 't', bin: '450799', brand: 'visa', amountArs: 1000, installments: 3,
+      siteTransactionId: 'p', token: 't', bin: '450799', brand: 'visa', amountArs: 1000, installments: 3, promoOn: false,
       customer: { id: '1', email: 'a@b.com' }, description: 'x', fraud,
     });
     const sent2 = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
@@ -323,12 +324,60 @@ describe('6 cuotas por Cuota MiPyME 6', () => {
       new Response(JSON.stringify({ id: 10, site_transaction_id: 'p6', status: 'approved', installments: 16 }), { status: 200 })
     );
     const r = await chargeCard({
-      siteTransactionId: 'p6', token: 't', bin: '450799', brand: 'visa', amountArs: cardTotalArs(150, 6, false, 1000), installments: 6,
+      siteTransactionId: 'p6', token: 't', bin: '450799', brand: 'visa', amountArs: cardTotalArs(150, 6, false, 1000), installments: 6, promoOn: false,
       customer: { id: '1', email: 'a@b.com' }, description: 'x',
     });
     const sent = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
     expect(r.kind).toBe('approved');
     expect(sent).toMatchObject({ installments: 16, amount: 18000000 });
     vi.restoreAllMocks();
+  });
+});
+
+describe('plan de Payway según la promo de 3 cuotas sin interés', () => {
+  const charge = async (installments: 1 | 3 | 6, promoOn: boolean) => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ id: 20, site_transaction_id: 'p', status: 'approved', installments: 0 }), { status: 200 })
+    );
+    await chargeCard({
+      siteTransactionId: 'p', token: 't', bin: '450799', brand: 'visa',
+      amountArs: cardTotalArs(150, installments, promoOn, 1000), installments, promoOn,
+      customer: { id: '1', email: 'a@b.com' }, description: 'x',
+    });
+    const sent = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
+    vi.restoreAllMocks();
+    return sent as { installments: number; amount: number };
+  };
+
+  beforeEach(() => {
+    process.env.PAYWAY_PUBLIC_KEY = 'pub';
+    process.env.PAYWAY_PRIVATE_KEY = 'priv';
+  });
+  afterEach(() => {
+    delete process.env.PAYWAY_INSTALLMENTS_3;
+    delete process.env.PAYWAY_INSTALLMENTS_3_PROMO;
+  });
+
+  it('sin promo, 3 cuotas van por Cuota MiPyME 3 con 10%', async () => {
+    expect(await charge(3, false)).toMatchObject({ installments: 13, amount: 16500000 });
+  });
+
+  it('con la promo, 3 cuotas van por el plan común y sin recargo', async () => {
+    expect(await charge(3, true)).toMatchObject({ installments: 3, amount: 15000000 });
+  });
+
+  it('6 cuotas siguen por Cuota MiPyME 6 con 20%, con o sin promo', async () => {
+    expect(await charge(6, false)).toMatchObject({ installments: 16, amount: 18000000 });
+    expect(await charge(6, true)).toMatchObject({ installments: 16, amount: 18000000 });
+  });
+
+  it('1 pago no cambia con la promo', async () => {
+    expect(await charge(1, true)).toMatchObject({ installments: 1, amount: 15000000 });
+  });
+
+  it('el plan de la promo se puede cambiar sin tocar código', async () => {
+    process.env.PAYWAY_INSTALLMENTS_3_PROMO = '13';
+    expect(await charge(3, true)).toMatchObject({ installments: 13, amount: 15000000 });
+    expect(paywayPlanCode({ installmentsCode: { 1: 1, 3: 13, 6: 16 }, promoThreeCode: 3 }, 3, true)).toBe(3);
   });
 });

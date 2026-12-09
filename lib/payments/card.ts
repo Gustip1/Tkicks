@@ -4,7 +4,8 @@ import { getCardPriceMultiplier } from '@/lib/promo';
  * Pago con tarjeta de crédito (Payway). Reglas del dueño (nov 2026):
  * - 1 pago: sin recargo.
  * - 3 cuotas (Cuota MiPyME 3): 10% de recargo. Con la promo "cuotas sin
- *   interés" activa en /admin/ajustes, 3 cuotas sin recargo.
+ *   interés" activa en /admin/ajustes, 3 cuotas sin recargo y por el plan
+ *   común de 3 cuotas de Payway, no por MiPyME (dic 2026; `paywayPlanCode`).
  * - 6 cuotas (Cuota MiPyME 6): 20% de recargo. La promo es de 3 cuotas: no lo cambia.
  *
  * Lo usan el checkout (para mostrar) y el servidor (para cobrar): el monto en
