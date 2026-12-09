@@ -1,4 +1,5 @@
 "use client";
+import { MarkSoldSheet } from '@/components/admin/MarkSoldSheet';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { createBrowserClient } from '@/lib/supabase/client';
@@ -46,6 +47,9 @@ export default function AdminProductsPage() {
   // Costos (solo si ya se corrió supabase/migration-costos.sql)
   const [costs, setCosts] = useState<Record<string, ProductCost> | null>(null);
   const [onlyMissingCost, setOnlyMissingCost] = useState(false);
+  // "Marcar como vendido": la venta va a la planilla de /admin/ventas
+  const [selling, setSelling] = useState<Product | null>(null);
+  const [soldNotice, setSoldNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const supabase = createBrowserClient();
@@ -271,6 +275,13 @@ export default function AdminProductsPage() {
                     </td>
                     <td className="px-4 lg:px-6 py-4 whitespace-nowrap text-sm font-medium text-right">
                       <div className="flex items-center justify-end gap-3">
+                        <button
+                          type="button"
+                          onClick={() => { setSoldNotice(null); setSelling(p); }}
+                          className="rounded-full border border-gray-300 px-3 py-1.5 text-gray-900 hover:border-gray-900"
+                        >
+                          Vendido
+                        </button>
                         <Link 
                           href={`/admin/productos/${p.id}`} 
                           className="text-blue-600 hover:text-blue-900 font-medium"
@@ -311,6 +322,13 @@ export default function AdminProductsPage() {
               <div className="flex items-start justify-between gap-3 mb-2">
                 <h3 className="font-medium text-gray-900 text-sm flex-1 line-clamp-2">{p.title}</h3>
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={(e) => { e.preventDefault(); setSoldNotice(null); setSelling(p); }}
+                    className="-my-2 min-h-[44px] rounded-full border border-gray-300 px-3 text-sm text-gray-900 whitespace-nowrap active:bg-gray-100"
+                  >
+                    Vendido
+                  </button>
                   <span className="text-blue-600 font-medium text-sm whitespace-nowrap">Editar →</span>
                   {!p.active && (
                     <button
@@ -360,6 +378,24 @@ export default function AdminProductsPage() {
       <div className="text-sm text-gray-500 pt-2">
         Mostrando {filtered.length} de {products.length} productos
       </div>
+      {soldNotice && (
+        <div role="status" className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-[18px] bg-white px-4 py-3 text-sm text-gray-900 shadow-[0_8px_30px_rgba(0,0,0,0.16)]">
+          <span>{soldNotice}</span>
+          <Link href="/admin/ventas" className="shrink-0 font-medium text-blue-600">
+            Ver planilla
+          </Link>
+        </div>
+      )}
+      <MarkSoldSheet
+        product={selling}
+        cost={selling && costs?.[selling.id] ? Number(costs[selling.id].cost_usd) : null}
+        onClose={() => setSelling(null)}
+        onSaved={(sale) => {
+          setSelling(null);
+          setSoldNotice(`Venta cargada: ${sale.product_title}${sale.size ? `, talle ${sale.size}` : ''}.`);
+          setTimeout(() => setSoldNotice(null), 8000);
+        }}
+      />
     </div>
   );
 }
