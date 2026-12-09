@@ -4,7 +4,7 @@ import { leadLimiter } from '@/lib/security/rate-limiter';
 import { getClientIp } from '@/lib/security/get-client-ip';
 import { toWhatsAppNumber, validPhone } from '@/lib/leads';
 import { couponStatus, couponSummary } from '@/lib/coupons';
-import { COUPON_POPUP_KEY, couponTemplateParams, CouponPopupPublic, extractHighlights, LIST_POPUP_FALLBACK_TITLE, parseCouponPopup, validEmail } from '@/lib/couponPopup';
+import { COUPON_POPUP_KEY, couponTemplateParams, CouponPopupPublic, extractHighlights, LIST_POPUP_FALLBACK_TITLE, parseCouponPopup, popupImage, validEmail } from '@/lib/couponPopup';
 import { sendTemplate, whatsappConfig } from '@/lib/whatsapp';
 import type { DiscountCode } from '@/types/db';
 
@@ -71,6 +71,11 @@ export async function GET() {
         };
       }
     }
+  }
+  // La foto del popup es una de las portadas de la home (Admin → Portada)
+  if (supabase && body.enabled) {
+    const { data } = await supabase.from('settings').select('value').eq('key', 'homepage_categories').maybeSingle();
+    body = { ...body, image: popupImage(data?.value) };
   }
   // Un minuto en la red de Vercel: no se consulta la base por cada visita
   return NextResponse.json(body, { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } });

@@ -94,6 +94,40 @@ export interface CouponPopupPublic {
   text: string;
   delaySeconds: number;
   conditions: string[];
+  /** Foto del popup: la portada de zapatillas de la home (o la primera que haya) */
+  image?: string | null;
+}
+
+/** Palabras que conservan su forma aunque el resto pase a minúsculas */
+const KEEP_CASE: [RegExp, string][] = [
+  [/\bus\$/gi, 'US$'],
+  [/\busd\b/gi, 'USD'],
+  [/\busdt\b/gi, 'USDT'],
+  [/\bars\b/gi, 'ARS'],
+  [/\bt\s?kicks\b/gi, 'Tkicks'],
+  [/\bblack friday\b/gi, 'Black Friday'],
+  [/\bcyber monday\b/gi, 'Cyber Monday'],
+  [/\bwhatsapp\b/gi, 'WhatsApp'],
+];
+
+/**
+ * Un texto escrito TODO EN MAYÚSCULAS se muestra como una oración normal: en
+ * el popup las mayúsculas corridas se leen como un grito y rompen el diseño.
+ * Lo que ya tiene minúsculas se respeta tal cual, y no se toca lo guardado.
+ */
+export function calmCase(text: string): string {
+  const letters = text.replace(/[^\p{L}]/gu, '');
+  if (letters.length < 8 || /\p{Ll}/u.test(letters)) return text;
+  let out = text.toLocaleLowerCase('es-AR').replace(/(^|[.!?¡¿]\s*)(\p{L})/gu, (_, pre: string, ch: string) => pre + ch.toLocaleUpperCase('es-AR'));
+  for (const [re, keep] of KEEP_CASE) out = out.replace(re, keep);
+  return out;
+}
+
+/** La foto de portada que usa el popup, según lo cargado en Admin → Portada */
+export function popupImage(categories: unknown): string | null {
+  if (!Array.isArray(categories)) return null;
+  const withUrl = categories.filter((c): c is { sub?: string; url: string } => typeof c?.url === 'string' && /^https:\/\//.test(c.url));
+  return (withUrl.find((c) => c.sub === 'sneakers') ?? withUrl[0])?.url ?? null;
 }
 
 export type SubscriberStatus = 'pending' | 'sent' | 'failed' | 'shown';

@@ -18,6 +18,9 @@ import { cn } from '@/lib/utils';
  *   deslizando (el aviso de cuenta, que se acepta con su botón).
  * - Se monta en <body>: dentro de la página hay animaciones con transform que
  *   romperían el `position: fixed`.
+ * - `placement="center"`: popup de verdad también en el celular (tarjeta
+ *   centrada con margen, que se materializa, con su X arriba). Es para las
+ *   promos: el dueño no quiso que el popup de cupón pareciera una hoja (dic 2026).
  */
 
 const EXIT_MS = 260;
@@ -32,6 +35,8 @@ export function Sheet({
   size = 'md',
   flushBottom = false,
   tone = 'light',
+  placement = 'sheet',
+  closeClassName,
 }: {
   open: boolean;
   onClose?: () => void;
@@ -45,6 +50,10 @@ export function Sheet({
   flushBottom?: boolean;
   /** dark: hoja negra con texto claro, para las promos (Black Friday) */
   tone?: 'light' | 'dark';
+  /** sheet: hoja desde abajo en celular · center: tarjeta centrada en todos los tamaños */
+  placement?: 'sheet' | 'center';
+  /** Estilo del botón de cerrar cuando queda sobre una foto */
+  closeClassName?: string;
 }) {
   const [mounted, setMounted] = useState(open);
   const [shown, setShown] = useState(false);
@@ -53,6 +62,7 @@ export function Sheet({
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const dismissible = Boolean(onClose);
+  const centered = placement === 'center';
 
   // Entrada y salida: se monta, en el cuadro siguiente se muestra (así corre
   // la transición) y al cerrar espera la salida antes de desmontar.
@@ -122,7 +132,8 @@ export function Sheet({
   // distancia o por la velocidad del gesto.
   useEffect(() => {
     const panel = panelRef.current;
-    if (!panel || !mounted || !dismissible) return;
+    // El popup centrado no se arrastra: se cierra con la X o tocando afuera
+    if (!panel || !mounted || !dismissible || centered) return;
     let startY = 0;
     let lastY = 0;
     let lastT = 0;
@@ -177,12 +188,15 @@ export function Sheet({
       panel.removeEventListener('pointerup', onUp);
       panel.removeEventListener('pointercancel', onUp);
     };
-  }, [mounted, dismissible]);
+  }, [mounted, dismissible, centered]);
 
   if (!mounted || typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center sm:p-6" data-state={shown ? 'open' : 'closed'}>
+    <div
+      className={cn('fixed inset-0 z-[120] flex justify-center sm:items-center sm:p-6', centered ? 'items-center p-4' : 'items-end')}
+      data-state={shown ? 'open' : 'closed'}
+    >
       <div
         ref={scrimRef}
         aria-hidden
@@ -198,16 +212,18 @@ export function Sheet({
         tabIndex={-1}
         className={cn(
           'sheet-panel relative w-full outline-none',
+          centered && 'sheet-panel--center',
           tone === 'dark' ? 'bg-black text-[#f5f5f7]' : 'bg-white text-gray-900',
-          'rounded-t-[28px] sm:rounded-[28px] max-h-[92dvh] overflow-y-auto overscroll-contain',
-          !flushBottom && 'pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-0',
-          'shadow-[0_-8px_40px_rgba(0,0,0,0.12)] sm:shadow-[0_24px_80px_rgba(0,0,0,0.22)]',
+          centered
+            ? 'rounded-[28px] max-h-[calc(100dvh-2rem)] sm:max-h-[92dvh] overflow-y-auto overscroll-contain shadow-[0_24px_80px_rgba(0,0,0,0.22)]'
+            : 'rounded-t-[28px] sm:rounded-[28px] max-h-[92dvh] overflow-y-auto overscroll-contain shadow-[0_-8px_40px_rgba(0,0,0,0.12)] sm:shadow-[0_24px_80px_rgba(0,0,0,0.22)]',
+          !flushBottom && !centered && 'pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-0',
           size === 'xl' ? 'sm:max-w-[560px] md:max-w-[880px]' : size === 'lg' ? 'sm:max-w-[560px]' : 'sm:max-w-[420px]',
           className
         )}
       >
         {/* Manija: muestra que se puede deslizar (solo celular, solo si se puede cerrar) */}
-        {dismissible && (
+        {dismissible && !centered && (
           <div data-sheet-handle className="sm:hidden flex justify-center pt-2.5 pb-1 touch-none">
             <span className={cn('h-[5px] w-9 rounded-full', tone === 'dark' ? 'bg-white/30' : 'bg-gray-300')} />
           </div>
@@ -218,11 +234,20 @@ export function Sheet({
             onClick={() => onClose?.()}
             aria-label="Cerrar"
             className={cn(
-              'absolute right-3 top-3 z-10 hidden sm:inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors active:scale-95',
-              tone === 'dark' ? 'bg-white/10 text-white/70 hover:bg-white/20 hover:text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200 hover:text-gray-900'
+              'absolute z-10 items-center justify-center rounded-full transition-[transform,background-color,color] duration-150 active:scale-95',
+              // En el popup centrado la X también va en el celular, con zona de toque de 44px
+              centered ? 'right-2 top-2 inline-flex h-11 w-11 sm:right-3 sm:top-3 sm:h-8 sm:w-8' : 'right-3 top-3 hidden h-8 w-8 sm:inline-flex',
+              !centered && (tone === 'dark' ? 'bg-white/10 text-white/70 hover:bg-white/20 hover:text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200 hover:text-gray-900')
             )}
           >
-            <X className="h-4 w-4" aria-hidden />
+            <span
+              className={cn(
+                'flex h-8 w-8 items-center justify-center rounded-full',
+                centered && (closeClassName ?? (tone === 'dark' ? 'bg-white/10 text-white/70' : 'bg-gray-100 text-gray-500'))
+              )}
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </span>
           </button>
         )}
         {children}

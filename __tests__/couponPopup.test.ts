@@ -132,3 +132,36 @@ describe('descuentos destacados y espera', () => {
     expect(parseCouponPopup({ enabled: true, delaySeconds: 8 }).delaySeconds).toBe(8);
   });
 });
+
+import { calmCase, popupImage } from '@/lib/couponPopup';
+
+describe('textos del popup', () => {
+  it('lo escrito todo en mayúsculas se muestra como oración', () => {
+    expect(calmCase('BIENVENIDO A TKICKS')).toBe('Bienvenido a Tkicks');
+    expect(calmCase('REGISTRATE Y OBTENE 5 USD DE DESCUENTO EN TU PRIMERA COMPRA')).toBe('Registrate y obtene 5 USD de descuento en tu primera compra');
+    expect(calmCase('BLACK FRIDAY. HASTA US$ 15 DE DESCUENTO')).toBe('Black Friday. Hasta US$ 15 de descuento');
+    expect(calmCase('¡ÚLTIMOS DÍAS! TE ESCRIBIMOS POR WHATSAPP')).toBe('¡Últimos días! Te escribimos por WhatsApp');
+  });
+
+  it('respeta lo que ya está bien escrito', () => {
+    expect(calmCase('Sumate a la lista')).toBe('Sumate a la lista');
+    expect(calmCase('Hasta US$ 15 en el BLACK FRIDAY')).toBe('Hasta US$ 15 en el BLACK FRIDAY');
+    expect(calmCase('10% OFF')).toBe('10% OFF');
+    expect(calmCase('')).toBe('');
+  });
+});
+
+describe('foto del popup', () => {
+  const url = (n: string) => `https://x.supabase.co/storage/v1/object/public/product-images/cat-${n}.webp`;
+
+  it('usa la portada de zapatillas; si no hay, la primera cargada', () => {
+    expect(popupImage([{ sub: 'remeras', url: url('a') }, { sub: 'sneakers', url: url('b') }])).toBe(url('b'));
+    expect(popupImage([{ sub: 'remeras' }, { sub: 'hoodies', url: url('c') }])).toBe(url('c'));
+  });
+
+  it('sin portadas cargadas no hay foto', () => {
+    expect(popupImage(undefined)).toBeNull();
+    expect(popupImage([])).toBeNull();
+    expect(popupImage([{ sub: 'sneakers', url: 'javascript:alert(1)' }, { sub: 'remeras', url: '' }, null])).toBeNull();
+  });
+});

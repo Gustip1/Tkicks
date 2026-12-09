@@ -3,12 +3,13 @@ import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Check, Copy } from 'lucide-react';
-import { Sheet, SheetHandleArea } from '@/components/ui/Sheet';
+import { Sheet } from '@/components/ui/Sheet';
 import { rememberedPhone } from '@/lib/contact';
 import { validPhone } from '@/lib/leads';
 import { trackEvent } from '@/lib/analytics/track';
 import { haptic } from '@/lib/haptics';
-import { validEmail, type CouponPopupPublic } from '@/lib/couponPopup';
+import { calmCase, validEmail, type CouponPopupPublic } from '@/lib/couponPopup';
+import logo from '@/public/logo-white.png';
 
 /**
  * Popup de cupón: el visitante deja su WhatsApp y recibe un cupón. Se prende
@@ -64,6 +65,9 @@ export function CouponPopup() {
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [copied, setCopied] = useState(false);
+  // La foto se baja antes de abrir; si no llegó a tiempo, el popup sale sin foto (no aparece a mitad de camino)
+  const photoLoaded = useRef(false);
+  const [photo, setPhoto] = useState<string | null>(null);
 
   const quiet = QUIET.some((p) => pathname.startsWith(p));
   const quietRef = useRef(quiet);
@@ -86,6 +90,15 @@ export function CouponPopup() {
   }, []);
 
   useEffect(() => {
+    if (!content?.image) return;
+    const img = new Image();
+    img.onload = () => {
+      photoLoaded.current = true;
+    };
+    img.src = content.image;
+  }, [content]);
+
+  useEffect(() => {
     if (!content || shown.current) return;
     let timer: ReturnType<typeof setTimeout>;
     const tryOpen = () => {
@@ -97,6 +110,7 @@ export function CouponPopup() {
         return;
       }
       shown.current = true;
+      setPhoto(photoLoaded.current ? content.image ?? null : null);
       setPhone(rememberedPhone());
       setOpen(true);
       trackEvent('coupon_popup_shown', 'promo', {});
@@ -169,168 +183,208 @@ export function CouponPopup() {
   if (!content) return null;
 
   const list = content.mode === 'list';
+  // El dueño escribe los textos en /admin/cupones; si van todos en mayúsculas se muestran como oración
+  const title = calmCase(content.title);
+  const text = calmCase(content.text);
+  const figures = content.highlights.map((h) => {
+    const m = /^(US\$|\$)?\s*([\d.,]+)\s*(%)?$/.exec(h);
+    return { raw: h, currency: m?.[1] ?? '', number: m ? m[2] : h, percent: Boolean(m?.[3]) };
+  });
+  const single = figures.length === 1;
 
   return (
-    <Sheet open={open} onClose={dismiss} labelledBy={`${id}-title`} describedBy={`${id}-text`} tone="dark">
-      {result ? (
-        <div className="step-enter px-6 pb-3 pt-6 sm:px-9 sm:pb-9 sm:pt-11">
-          {result.delivery === 'screen' ? (
-            <>
-              <h2 id={`${id}-title`} className="pr-10 text-[26px] sm:text-[30px] font-semibold leading-[1.1] tracking-[-0.02em] text-white">
-                Este es tu cupón
-              </h2>
-              <p id={`${id}-text`} className="mt-2.5 text-[15px] leading-snug text-white/70">
-                {result.headline}. Lo cargás en el checkout, antes de pagar.
-              </p>
-              <button
-                type="button"
-                onClick={() => copy(result.code)}
-                className="mt-5 flex min-h-[68px] w-full items-center justify-between gap-3 rounded-[18px] bg-white/10 px-5 text-left transition-transform duration-150 active:scale-[0.98]"
-              >
-                <span className="min-w-0 truncate font-mono text-[24px] font-semibold tracking-[0.04em] text-white">{result.code}</span>
-                <span className="flex shrink-0 items-center gap-1.5 text-[15px] text-white/80" aria-live="polite">
-                  {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
-                  {copied ? 'Copiado' : 'Copiar'}
-                </span>
-              </button>
-              {result.conditions.length > 0 && <p className="mt-3 text-[13px] leading-snug text-white/50">{result.conditions.join(' · ')}</p>}
-            </>
-          ) : (
-            <>
-              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-black">
-                <Check className="h-7 w-7" strokeWidth={2.5} aria-hidden />
-              </span>
-              <h2 id={`${id}-title`} className="mt-5 text-[26px] sm:text-[30px] font-semibold leading-[1.1] tracking-[-0.02em] text-white">
-                {result.delivery === 'later' ? 'Listo, ya estás en la lista' : 'Listo, ya te lo mandamos'}
-              </h2>
-              <p id={`${id}-text`} className="mt-2.5 text-[15px] leading-snug text-white/70">
-                {result.delivery === 'later'
-                  ? `Te mandamos tu descuento por WhatsApp al ${phone} o por email. Lo cargás en el checkout, antes de pagar.`
-                  : `Te escribimos por WhatsApp al ${phone} con tu cupón. Lo cargás en el checkout, antes de pagar.`}
-              </p>
-            </>
-          )}
-          <div className="mt-7">
-            <Link href="/productos" onClick={() => setOpen(false)} className="promo-cta">
-              Ver productos
-            </Link>
+    <Sheet
+      open={open}
+      onClose={dismiss}
+      labelledBy={`${id}-title`}
+      describedBy={`${id}-text`}
+      tone="dark"
+      placement="center"
+      flushBottom
+      className={photo ? 'max-w-[400px] sm:max-w-[420px] md:max-w-[860px]' : 'max-w-[400px] sm:max-w-[440px]'}
+      // En el celular la X queda sobre la foto; en escritorio, sobre el panel negro
+      closeClassName={photo ? 'bg-black/45 text-white backdrop-blur-md md:bg-white/10 md:text-white/70 md:backdrop-blur-none' : undefined}
+    >
+      <div className={photo ? 'md:grid md:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)]' : undefined}>
+        {/* Una foto de la tienda (la portada de zapatillas): es lo que lo hace de Tkicks y no una plantilla */}
+        {photo && (
+          <div className="promo-photo-frame relative overflow-hidden bg-[#0b0b0c] md:min-h-[560px]" aria-hidden>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              // La original: la miniatura de las portadas es cuadrada con bordes blancos
+              src={photo}
+              alt=""
+              // Un poco más ancha que el marco: las portadas subidas traen un filo blanco en los bordes
+              className="promo-photo absolute inset-y-0 left-[-2%] h-full w-[104%] max-w-none object-cover object-[center_46%]"
+            />
           </div>
-        </div>
-      ) : (
-        <form onSubmit={submit} noValidate>
-          <SheetHandleArea className="px-6 pt-4 sm:px-9 sm:pt-11">
-            <h2 id={`${id}-title`} className="text-[26px] min-[380px]:text-[30px] sm:pr-8 sm:text-[34px] font-semibold leading-[1.05] tracking-[-0.025em] text-white">
-              {content.title}
-            </h2>
+        )}
 
-            {/* Los descuentos, en grande: es lo que hace que alguien deje sus datos */}
-            {content.highlights.length > 0 && (
-              <ul className={`mt-5 grid gap-2 ${content.highlights.length === 1 ? 'grid-cols-1' : content.highlights.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`} aria-label="Descuentos">
-                {content.highlights.map((h, i) => {
-                  const m = /^(US\$|\$)?\s*([\d.,]+)\s*(%)?$/.exec(h);
-                  const single = content.highlights.length === 1;
-                  return (
-                    <li
-                      key={h}
-                      style={{ ['--i' as string]: i }}
-                      className={`promo-tile flex flex-col items-center justify-center rounded-[20px] bg-white/[0.08] text-center ${single ? 'py-4 min-[380px]:py-6' : 'py-4'}`}
-                    >
-                      <span className="sr-only">{h} de descuento</span>
-                      <span aria-hidden className="flex items-start justify-center font-semibold leading-none tracking-[-0.04em] text-white tabular-nums">
-                        {m?.[1] && <span className={`mr-0.5 font-semibold tracking-normal text-white/60 ${single ? 'mt-2 text-[20px]' : 'mt-1 text-[13px]'}`}>{m[1]}</span>}
-                        <span className={single ? 'text-[60px] min-[380px]:text-[80px]' : 'text-[46px]'}>{m ? m[2] : h}</span>
-                        {m?.[3] && <span className={single ? 'mt-2 text-[34px]' : 'mt-1 text-[22px]'}>%</span>}
+        <div className="flex min-w-0 flex-col justify-center px-6 pb-5 pt-6 sm:px-8 sm:pb-7 sm:pt-8 md:px-11 md:py-11">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={logo.src} alt="Tkicks" width={logo.width} height={logo.height} className="promo-rise h-[26px] w-auto self-start md:h-[30px]" style={{ ['--i' as string]: 0 }} />
+
+          {result ? (
+            <div className="step-enter mt-5 md:mt-7">
+              {result.delivery === 'screen' ? (
+                <>
+                  <h2 id={`${id}-title`} className="pr-8 text-[26px] font-semibold leading-[1.1] tracking-[-0.02em] text-white md:text-[32px]">
+                    Este es tu cupón
+                  </h2>
+                  <p id={`${id}-text`} className="mt-2.5 text-[15px] leading-snug text-white/70">
+                    {result.headline}. Lo cargás en el checkout, antes de pagar.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => copy(result.code)}
+                    className="mt-5 flex min-h-[64px] w-full items-center justify-between gap-3 border-y border-white/20 text-left transition-opacity duration-150 active:opacity-60"
+                  >
+                    <span className="min-w-0 truncate font-mono text-[24px] font-semibold tracking-[0.04em] text-white">{result.code}</span>
+                    <span className="flex shrink-0 items-center gap-1.5 text-[15px] text-white/80" aria-live="polite">
+                      {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+                      {copied ? 'Copiado' : 'Copiar'}
+                    </span>
+                  </button>
+                  {result.conditions.length > 0 && <p className="mt-3 text-[13px] leading-snug text-white/50">{result.conditions.join(' · ')}</p>}
+                </>
+              ) : (
+                <>
+                  <h2 id={`${id}-title`} className="pr-8 text-[26px] font-semibold leading-[1.1] tracking-[-0.02em] text-white md:text-[32px]">
+                    {result.delivery === 'later' ? 'Listo, ya estás en la lista' : 'Listo, ya te lo mandamos'}
+                  </h2>
+                  <p id={`${id}-text`} className="mt-2.5 text-[15px] leading-snug text-white/70">
+                    {result.delivery === 'later'
+                      ? `Te mandamos tu descuento por WhatsApp al ${phone} o por email. Lo cargás en el checkout, antes de pagar.`
+                      : `Te escribimos por WhatsApp al ${phone} con tu cupón. Lo cargás en el checkout, antes de pagar.`}
+                  </p>
+                </>
+              )}
+              <div className="mt-7">
+                <Link href="/productos" onClick={() => setOpen(false)} className="promo-cta">
+                  Ver productos
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={submit} noValidate className="mt-5 md:mt-7">
+              <h2
+                id={`${id}-title`}
+                style={{ ['--i' as string]: 1 }}
+                className={`promo-rise pr-8 font-semibold tracking-[-0.022em] text-white ${figures.length > 0 ? 'text-[20px] leading-[1.2] md:text-[22px]' : 'text-[28px] leading-[1.1] md:text-[34px]'}`}
+              >
+                {title}
+              </h2>
+
+              {/* El descuento es el titular: el número en grande, sin recuadro */}
+              {figures.length > 0 && (
+                <div style={{ ['--i' as string]: 2 }} className="promo-rise mt-2 md:mt-3">
+                  {single ? (
+                    <p className="flex items-end gap-3 text-white">
+                      <span className="sr-only">{figures[0].raw} de descuento</span>
+                      <span aria-hidden className="flex items-start font-semibold leading-[0.86] tracking-[-0.055em] tabular-nums">
+                        {figures[0].currency && (
+                          <span className="mr-1.5 mt-[0.5em] text-[22px] leading-none tracking-[-0.01em] text-white/60 md:text-[26px]">{figures[0].currency}</span>
+                        )}
+                        <span className="promo-figure text-[88px] md:text-[120px]">{figures[0].number}</span>
+                        {figures[0].percent && <span className="mt-[0.12em] text-[44px] leading-none tracking-[-0.02em] md:text-[58px]">%</span>}
                       </span>
-                      <span aria-hidden className="mt-1.5 text-[12px] text-white/55">
-                        de descuento
+                      <span aria-hidden className="pb-[0.35em] text-[17px] leading-[1.15] text-white/70 md:text-[19px]">
+                        de
+                        <br />
+                        descuento
                       </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
-            <p id={`${id}-text`} className="mt-4 text-[16px] leading-snug text-white/75">
-              {content.text}
-            </p>
-            {content.conditions.length > 0 && <p className="mt-1.5 text-[13px] leading-snug text-white/50">{content.conditions.join(' · ')}</p>}
-          </SheetHandleArea>
-
-          <div className="px-6 pb-2 pt-4 sm:px-9 sm:pb-9">
-            <div className="space-y-2.5">
-              {list && (
-                <div>
-                  <label htmlFor={`${id}-email`} className="sr-only">
-                    Tu email
-                  </label>
-                  <input
-                    id={`${id}-email`}
-                    type="email"
-                    inputMode="email"
-                    autoComplete="email"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Tu email"
-                    aria-invalid={Boolean(emailError)}
-                    aria-describedby={emailError ? `${id}-email-error` : undefined}
-                    className="promo-field"
-                  />
-                  {emailError && (
-                    <p id={`${id}-email-error`} className="mt-1.5 text-[13px] text-[#ff6961]">
-                      {emailError}
                     </p>
+                  ) : (
+                    <>
+                      <ul className="flex" aria-label="Descuentos">
+                        {figures.map((f, i) => (
+                          <li key={f.raw} className={`flex items-start font-semibold leading-none tracking-[-0.04em] text-white tabular-nums ${i > 0 ? 'ml-4 border-l border-white/20 pl-4 md:ml-5 md:pl-5' : ''}`}>
+                            <span className="sr-only">{f.raw} de descuento</span>
+                            {f.currency && <span aria-hidden className="mr-1 mt-[0.35em] text-[13px] tracking-normal text-white/60">{f.currency}</span>}
+                            <span aria-hidden className="text-[44px] md:text-[56px]">{f.number}</span>
+                            {f.percent && <span aria-hidden className="mt-[0.1em] text-[22px] md:text-[28px]">%</span>}
+                          </li>
+                        ))}
+                      </ul>
+                      <p aria-hidden className="mt-2 text-[15px] text-white/70">de descuento</p>
+                    </>
                   )}
                 </div>
               )}
-              <div>
-                <label htmlFor={`${id}-phone`} className="sr-only">
-                  Tu WhatsApp
-                </label>
-                <input
-                  id={`${id}-phone`}
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Tu WhatsApp, con característica"
-                  aria-invalid={Boolean(error)}
-                  aria-describedby={error ? `${id}-phone-error` : undefined}
-                  className="promo-field tabular-nums"
-                />
-                {error && (
-                  <p id={`${id}-phone-error`} className="mt-1.5 text-[13px] text-[#ff6961]">
-                    {error}
-                  </p>
-                )}
-              </div>
-            </div>
 
-            <div className="mt-4 flex flex-col gap-1">
-              <button type="submit" disabled={sending} className="promo-cta">
-                {sending ? 'Enviando…' : list ? 'Quiero mi descuento' : 'Quiero mi cupón'}
-              </button>
-              <button
-                type="button"
-                onClick={dismiss}
-                className="min-h-[44px] w-full rounded-full text-[16px] text-white/70 transition-colors hover:text-white active:scale-[0.98]"
-              >
-                Ahora no
-              </button>
-            </div>
-            <p className="mt-1 text-center text-[12px] leading-snug text-white/45">
-              {list ? 'Te escribimos por WhatsApp o email con tu descuento y novedades.' : 'Te escribimos por WhatsApp con el cupón y novedades.'} Podés pedir la baja
-              cuando quieras.{' '}
-              <Link href="/privacidad" onClick={() => setOpen(false)} className="underline">
-                Privacidad
-              </Link>
-            </p>
-          </div>
-        </form>
-      )}
+              <div style={{ ['--i' as string]: 3 }} className="promo-rise">
+                <p id={`${id}-text`} className="mt-3 text-[15px] leading-snug text-white/65 md:mt-4">
+                  {text}
+                </p>
+                {content.conditions.length > 0 && <p className="mt-1.5 text-[13px] leading-snug text-white/45">{content.conditions.join(' · ')}</p>}
+
+                <div className="mt-3 md:mt-5">
+                  {list && (
+                    <div>
+                      <label htmlFor={`${id}-email`} className="sr-only">
+                        Tu email
+                      </label>
+                      <input
+                        id={`${id}-email`}
+                        type="email"
+                        inputMode="email"
+                        autoComplete="email"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="Tu email"
+                        aria-invalid={Boolean(emailError)}
+                        aria-describedby={emailError ? `${id}-email-error` : undefined}
+                        className="promo-field"
+                      />
+                      {emailError && (
+                        <p id={`${id}-email-error`} className="mt-1.5 text-[13px] text-[#ff6961]">
+                          {emailError}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <div>
+                    <label htmlFor={`${id}-phone`} className="sr-only">
+                      Tu WhatsApp
+                    </label>
+                    <input
+                      id={`${id}-phone`}
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="Tu WhatsApp, con característica"
+                      aria-invalid={Boolean(error)}
+                      aria-describedby={error ? `${id}-phone-error` : undefined}
+                      className="promo-field tabular-nums"
+                    />
+                    {error && (
+                      <p id={`${id}-phone-error`} className="mt-1.5 text-[13px] text-[#ff6961]">
+                        {error}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <button type="submit" disabled={sending} className="promo-cta mt-5 md:mt-6">
+                  {sending ? 'Enviando…' : list ? 'Quiero mi descuento' : 'Quiero mi cupón'}
+                </button>
+                <p className="mt-3 text-[12px] leading-snug text-white/45">
+                  {list ? 'Te escribimos por WhatsApp o email con tu descuento y novedades.' : 'Te escribimos por WhatsApp con el cupón y novedades.'} Podés pedir la baja
+                  cuando quieras.{' '}
+                  <Link href="/privacidad" onClick={() => setOpen(false)} className="underline">
+                    Privacidad
+                  </Link>
+                </p>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
     </Sheet>
   );
 }
