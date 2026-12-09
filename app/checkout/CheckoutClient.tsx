@@ -176,6 +176,9 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
       trackEvent('checkout_started', 'ecommerce', {
         items: cart.items.length,
         units: cart.items.reduce((acc, it) => acc + it.quantity, 0),
+        // Para Meta: qué lleva y por cuánto
+        value_usd: cart.items.reduce((acc, it) => acc + it.price * it.quantity, 0),
+        slugs: cart.items.map((it) => it.slug),
       });
     }
   }, [cart.items]);
@@ -394,6 +397,8 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
         order: data.orderNumber || orderId.slice(0, 8),
         total_usd: totalUSD,
         method: checkout.paymentMethod,
+        slugs: cart.items.map((it) => it.slug),
+        units: cart.items.reduce((acc, it) => acc + it.quantity, 0),
       });
 
       // Upload proof if provided (optional) — swallow errors so order success always shows
@@ -522,6 +527,8 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
             total_usd: totalUSD,
             method: 'card',
             installments,
+            slugs: cart.items.map((it) => it.slug),
+            units: cart.items.reduce((acc, it) => acc + it.quantity, 0),
           });
         }
         setCardOutcome({

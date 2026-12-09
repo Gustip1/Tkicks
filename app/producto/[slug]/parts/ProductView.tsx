@@ -22,6 +22,7 @@ import { Eye, Shield, ShieldCheck, Truck, Banknote, CreditCard } from 'lucide-re
 import type { ProductViews } from '@/lib/productViews';
 import { getCardPriceMultiplier } from '@/lib/promo';
 import { extractFromDescription, garmentKind, parseSizeFit, parseSizeGuide } from '@/lib/sizeGuide';
+import { trackPixelOnly } from '@/lib/analytics/track';
 import { useProductNav, samePath } from '@/store/productNav';
 
 /**
@@ -53,6 +54,13 @@ export function ProductView({
   useEffect(() => {
     see(product.id);
   }, [product.id, see]);
+
+  // Meta: qué producto miró (para atribuir ventas a los anuncios y armar públicos)
+  useEffect(() => {
+    const sale = product.sale_price != null && Number(product.sale_price) > 0 ? Number(product.sale_price) : Number(product.price);
+    trackPixelOnly('product_view', { slug: product.slug, title: product.title, price: sale });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id]);
 
   // Llegó desde una tarjeta, con la vista previa ya en pantalla (lib/productPreview.ts):
   // la ficha ocupa su lugar sin volver a entrar, y la foto arranca con la miniatura.

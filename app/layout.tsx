@@ -1,7 +1,6 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import { ReactNode, Suspense } from 'react';
-import Script from 'next/script';
 import { cn } from '@/lib/utils';
 import { Header } from '@/components/layout/Header';
 import { Sidebar } from '@/components/layout/Sidebar';
@@ -24,6 +23,7 @@ import { RevealObserver } from '@/components/RevealObserver';
 import { NavProgress } from '@/components/NavProgress';
 import { ProductPreview } from '@/components/ProductPreview';
 import { WebVitalsReporter } from '@/components/WebVitalsReporter';
+import { MetaPixel } from '@/components/MetaPixel';
 import { ContactRescue } from '@/components/contact/ContactRescue';
 import { TouchFeedback } from '@/components/TouchFeedback';
 import { StaleDeployReload } from '@/components/StaleDeployReload';
@@ -64,28 +64,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="es" suppressHydrationWarning>
       <body className={cn('min-h-screen bg-white text-gray-900 antialiased font-sans font-normal')}>
-        {/* Meta Pixel. Después de que carga la página: son 223 KB que competían con las fotos
-            (más de 1 s con datos móviles). A cambio no cuenta a quien se va antes; el dueño lo eligió. */}
-        <Script id="meta-pixel" strategy="lazyOnload">
-          {`
-            !function(f,b,e,v,n,t,s)
-            {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-            n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-            if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-            n.queue=[];t=b.createElement(e);t.async=!0;
-            t.src=v;s=b.getElementsByTagName(e)[0];
-            s.parentNode.insertBefore(t,s)}(window, document,'script',
-            'https://connect.facebook.net/en_US/fbevents.js');
-            fbq('init', '718826237591126');
-            fbq('track', 'PageView');
-          `}
-        </Script>
-        <noscript>
-          <img height="1" width="1" style={{display: 'none'}} alt=""
-            src="https://www.facebook.com/tr?id=718826237591126&ev=PageView&noscript=1"
-          />
-        </noscript>
-        {/* End Meta Pixel Code */}
+        {/* Píxel de Meta: visita, ficha vista, carrito, checkout y compra (lib/analytics/metaPixel.ts) */}
+        <MetaPixel />
+        {/* Sin la imagen de respaldo para quien no tiene JavaScript: el navegador la pedía
+            igual y cada visita le llegaba a Meta dos veces (también las de robots) */}
         
         <DolarRateProvider>
           <AccountNoticeProvider>

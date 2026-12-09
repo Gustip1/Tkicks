@@ -8,6 +8,7 @@
  */
 
 import { isAutomatedBrowser } from '@/lib/analytics/bots';
+import { sendPixelEvent } from '@/lib/analytics/metaPixel';
 
 const SESSION_KEY = 'tkicks_session_id';
 const VISITOR_KEY = 'tkicks_visitor_id';
@@ -65,6 +66,9 @@ export function trackEvent(
   if (typeof window === 'undefined') return;
   if (isAnalyticsExcluded()) return;
 
+  // El mismo hecho, contado a Meta con su evento estándar (si le corresponde uno)
+  sendPixelEvent(eventName, eventData);
+
   try {
     const payload = JSON.stringify({
       session_id: getSessionId(),
@@ -90,4 +94,14 @@ export function trackEvent(
   } catch {
     // El tracking nunca debe romper la UI
   }
+}
+
+/**
+ * Solo para Meta: hechos que las analíticas propias ya registran por otro lado
+ * (la ficha vista sale de la tabla de visitas), así no se guardan dos veces.
+ */
+export function trackPixelOnly(eventName: string, eventData?: Record<string, unknown>): void {
+  if (typeof window === 'undefined') return;
+  if (isAnalyticsExcluded()) return;
+  sendPixelEvent(eventName, eventData);
 }
