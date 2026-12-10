@@ -74,7 +74,15 @@ export function MarkSoldSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productId, initialSize, supabase]);
 
-  const set = (patch: Partial<SaleForm>) => setForm((f) => ({ ...f, ...patch }));
+  const set = (patch: Partial<SaleForm>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    // El aviso de un campo se va apenas se lo corrige, sin esperar a guardar de nuevo
+    setErrors((prev) => {
+      const next = { ...prev };
+      for (const k of Object.keys(patch)) delete next[k as SaleField];
+      return next;
+    });
+  };
   const sizes = (variants ?? []).map((v) => v.size);
   const stockOf = (size: string) => Number(variants?.find((v) => v.size === size)?.stock ?? 0);
   const hasStock = form.size ? stockOf(form.size) > 0 : false;

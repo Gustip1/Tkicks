@@ -4,12 +4,22 @@
  * obligatorios: fecha de venta, si fue online o presencial, cuánto costó y a
  * cuánto se vendió. La ganancia se calcula sola.
  *
+ * Las ventas por encargo (productos que no están en la web) se cargan a mano
+ * en /admin/ventas y quedan con `kind = 'encargo'`
+ * (supabase/migration-ventas-encargo.sql). Cualquier venta se puede corregir
+ * ahí mismo: la planilla y el Excel salen siempre de lo guardado.
+ *
  * Los importes van en dólares, como el costo y el precio del producto.
  */
 
 export type SaleChannel = 'online' | 'presencial';
 
 export const CHANNEL_LABELS: Record<SaleChannel, string> = { online: 'Online', presencial: 'Presencial' };
+
+/** De dónde salió lo vendido: del stock de la web o traído por encargo */
+export type SaleKind = 'stock' | 'encargo';
+
+export const KIND_LABELS: Record<SaleKind, string> = { stock: 'Stock', encargo: 'Encargo' };
 
 export interface Sale {
   id: string;
@@ -25,7 +35,11 @@ export interface Sale {
   note: string | null;
   stock_discounted: boolean;
   created_at: string;
+  /** No viene hasta correr migration-ventas-encargo.sql: sin dato es una venta de stock */
+  kind?: SaleKind | null;
 }
+
+export const saleKind = (s: Pick<Sale, 'kind'>): SaleKind => (s.kind === 'encargo' ? 'encargo' : 'stock');
 
 /** Lo que se escribe en el formulario, como texto */
 export interface SaleForm {
@@ -69,6 +83,59 @@ export function saleErrors(form: SaleForm, opts: { sizes: string[]; today: strin
   return errors;
 }
 
+// ── Carga a mano (encargos) y corrección de una venta ────────────────────────
+
+/** Lo que se escribe al cargar un encargo o corregir una venta */
+export interface SaleEditForm {
+  title: string;
+  size: string;
+  soldOn: string;
+  channel: SaleChannel | '';
+  cost: string;
+  price: string;
+  note: string;
+}
+
+export type SaleEditField = 'title' | SaleField;
+
+export const emptySaleEditForm = (today: string): SaleEditForm => ({ title: '', size: '', soldOn: today, channel: '', cost: '', price: '', note: '' });
+
+/** El formulario con los datos de una venta ya cargada */
+export function saleEditFormOf(s: Sale): SaleEditForm {
+  return {
+    title: s.product_title,
+    size: s.size ?? '',
+    soldOn: s.sold_on,
+    channel: s.channel === 'online' || s.channel === 'presencial' ? s.channel : '',
+    cost: String(Number(s.cost_usd)),
+    price: String(Number(s.price_usd)),
+    note: s.note ?? '',
+  };
+}
+
+/**
+ * Qué falta o está mal. El talle es libre y opcional (un encargo puede ser un
+ * accesorio); el resto es obligatorio, igual que al marcar un producto.
+ */
+export function saleEditErrors(form: SaleEditForm, today: string): Partial<Record<SaleEditField, string>> {
+  const errors: Partial<Record<SaleEditField, string>> = {};
+  if (form.title.trim().length < 2) errors.title = 'Escribí qué producto se vendió.';
+  return { ...errors, ...saleErrors({ ...form, discountStock: false }, { sizes: [], today }) };
+}
+
+/** Las columnas de `sales` que salen del formulario (ya validado) */
+export function saleEditPayload(form: SaleEditForm) {
+  return {
+    product_title: form.title.trim().replace(/\s+/g, ' ').slice(0, 160),
+    size: form.size.trim().slice(0, 30) || null,
+    sold_on: form.soldOn,
+    channel: form.channel as SaleChannel,
+    cost_usd: amount(form.cost) as number,
+    price_usd: amount(form.price) as number,
+    note: form.note.trim().slice(0, 200) || null,
+  };
+}
+
 /** Ganancia y margen sobre el precio de venta; null si falta algún importe */
 export function saleProfit(cost: string | number, price: string | number): { profit: number; margin: number } | null {
   const c = typeof cost === 'number' ? cost : amount(cost);
@@ -87,6 +154,8 @@ export interface SalesSummary {
   margin: number;
   online: number;
   presencial: number;
+  /** Cuántas fueron por encargo */
+  encargo: number;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -103,6 +172,7 @@ export function summarizeSales(rows: Sale[]): SalesSummary {
     margin: revenue > 0 ? profit / revenue : 0,
     online: rows.filter((r) => r.channel === 'online').length,
     presencial: rows.filter((r) => r.channel === 'presencial').length,
+    encargo: rows.filter((r) => saleKind(r) === 'encargo').length,
   };
 }
 
@@ -142,6 +212,7 @@ export const SALES_COLUMNS = [
   { width: 44 }, // Producto
   { width: 10 }, // Talle
   { width: 12 }, // Canal
+  { width: 11 }, // Origen
   { width: 14 }, // Costo
   { width: 16 }, // Vendido a
   { width: 16 }, // Ganancia
@@ -159,7 +230,7 @@ const MONEY = '#,##0.00';
  */
 export function salesSheet(rows: Sale[]): Cell[][] {
   const bold = (value: string): Cell => ({ value, fontWeight: 'bold' });
-  const header: Cell[] = ['Fecha de venta', 'Producto', 'Talle', 'Canal', 'Costo (USD)', 'Vendido a (USD)', 'Ganancia (USD)', 'Margen', 'Nota'].map(bold);
+  const header: Cell[] = ['Fecha de venta', 'Producto', 'Talle', 'Canal', 'Origen', 'Costo (USD)', 'Vendido a (USD)', 'Ganancia (USD)', 'Margen', 'Nota'].map(bold);
   const ordered = [...rows].sort((a, b) => a.sold_on.localeCompare(b.sold_on) || a.created_at.localeCompare(b.created_at));
   const body: Cell[][] = ordered.map((r) => {
     const [y, m, d] = r.sold_on.split('-').map(Number);
@@ -171,6 +242,7 @@ export function salesSheet(rows: Sale[]): Cell[][] {
       r.product_title,
       r.size ?? '',
       CHANNEL_LABELS[r.channel] ?? r.channel,
+      KIND_LABELS[saleKind(r)],
       { value: cost, type: Number, format: MONEY },
       { value: price, type: Number, format: MONEY },
       { value: round2(price - cost), type: Number, format: MONEY },
@@ -182,6 +254,7 @@ export function salesSheet(rows: Sale[]): Cell[][] {
   const total: Cell[] = [
     bold('Total'),
     bold(`${t.count} ${t.count === 1 ? 'venta' : 'ventas'}`),
+    null,
     null,
     null,
     { value: t.cost, type: Number, format: MONEY, fontWeight: 'bold' },

@@ -1,18 +1,20 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Download, Eye, Trash2 } from 'lucide-react';
+import { Download, Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Sheet, SheetHandleArea } from '@/components/ui/Sheet';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
+import { SaleEditorSheet, type SaleEditorTarget } from '@/components/admin/SaleEditorSheet';
 import {
-  CHANNEL_LABELS, SALES_COLUMNS, columnLetter, previewSheet, filterByMonth, formatDay, monthLabel, percent, saleMonths, salesFileName, salesSheet, summarizeSales, usd, type Sale,
+  CHANNEL_LABELS, SALES_COLUMNS, columnLetter, previewSheet, filterByMonth, formatDay, monthLabel, percent, saleKind, saleMonths, salesFileName, salesSheet, summarizeSales, usd, type Sale,
 } from '@/lib/sales';
 
 /**
- * Planilla de ventas: lo que se cargó con "Vendido" en Productos. Se filtra
- * por mes y se descarga en Excel con todos los datos (fecha, canal, costo,
- * precio de venta, ganancia).
+ * Planilla de ventas: lo que se cargó con "Vendido" en Productos, más las
+ * ventas por encargo, que se cargan a mano acá porque no están en la web. Cada
+ * venta se puede corregir. Se filtra por mes y se descarga en Excel con todos
+ * los datos (fecha, canal, origen, costo, precio de venta, ganancia).
  */
 export default function VentasPage() {
   const supabase = useMemo(() => createBrowserClient(), []);
@@ -22,6 +24,8 @@ export default function VentasPage() {
   const [downloading, setDownloading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  const [editor, setEditor] = useState<SaleEditorTarget>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('sales').select('*').order('sold_on', { ascending: false }).order('created_at', { ascending: false }).limit(5000);
@@ -65,7 +69,23 @@ export default function VentasPage() {
     if (!confirm(`¿Borrar de la planilla la venta de "${s.product_title}" del ${formatDay(s.sold_on)}?\n\nEl stock no cambia: si hay que devolver la unidad, corregilo en Stock.`)) return;
     const { error } = await supabase.from('sales').delete().eq('id', s.id);
     if (error) setMessage(`No se pudo borrar: ${error.message}`);
-    else setSales((list) => (list ?? []).filter((x) => x.id !== s.id));
+    else {
+      setSales((list) => (list ?? []).filter((x) => x.id !== s.id));
+      setNotice(null);
+    }
+  };
+
+  const saved = (sale: Sale, created: boolean) => {
+    setSales((list) => {
+      const rest = (list ?? []).filter((x) => x.id !== sale.id);
+      // Mismo orden que al cargar: la venta más reciente arriba
+      return [...rest, sale].sort((a, b) => b.sold_on.localeCompare(a.sold_on) || b.created_at.localeCompare(a.created_at));
+    });
+    // Si quedó fuera del mes que se está mirando, se pasa a ese mes para que se vea
+    if (month !== 'all' && !sale.sold_on.startsWith(month)) setMonth(sale.sold_on.slice(0, 7));
+    setEditor(null);
+    setMessage(null);
+    setNotice(created ? `Venta por encargo cargada: ${sale.product_title}.` : `Venta corregida: ${sale.product_title}.`);
   };
 
   if (sales === null) {
@@ -114,7 +134,15 @@ export default function VentasPage() {
             ))}
           </select>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
+          <button
+            type="button"
+            onClick={() => setEditor('new')}
+            className="col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-full border border-gray-300 bg-white px-5 text-[15px] font-medium text-gray-900 transition-[transform,opacity] duration-150 active:scale-[0.97]"
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+            Cargar encargo
+          </button>
           <button
             type="button"
             onClick={() => setPreviewing(true)}
@@ -198,15 +226,22 @@ export default function VentasPage() {
         </div>
       </Sheet>
 
+      <SaleEditorSheet target={editor} onClose={() => setEditor(null)} onSaved={saved} />
+
       {message && (
         <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
           {message}
         </p>
       )}
+      {notice && (
+        <p role="status" className="rounded-xl bg-[#f5f5f7] px-4 py-3 text-sm text-gray-900">
+          {notice}
+        </p>
+      )}
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: 'Ventas', value: String(total.count), note: `${total.online} online · ${total.presencial} presencial` },
+          { label: 'Ventas', value: String(total.count), note: `${total.online} online · ${total.presencial} presencial${total.encargo ? ` · ${total.encargo} por encargo` : ''}` },
           { label: 'Vendido', value: usd(total.revenue), note: 'Suma de los precios de venta' },
           { label: 'Costo', value: usd(total.cost), note: 'Lo que te costó eso que vendiste' },
           { label: 'Ganancia', value: usd(total.profit), note: total.count ? `${percent(total.margin)} de lo vendido` : 'Sin ventas en el período', bad: total.profit < 0 },
@@ -222,10 +257,17 @@ export default function VentasPage() {
       {rows.length === 0 ? (
         <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center">
           <p className="text-[15px] font-medium text-gray-900">{sales.length === 0 ? 'Todavía no cargaste ninguna venta' : 'No hay ventas en este período'}</p>
-          <p className="mt-1.5 text-sm text-gray-500">Las ventas se cargan desde Productos, con el botón «Vendido» de cada producto.</p>
-          <Link href="/admin/productos" className="mt-4 inline-flex h-11 items-center rounded-full bg-gray-900 px-5 text-[15px] font-medium text-white">
-            Ir a Productos
-          </Link>
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-gray-500">
+            Lo que está en la web se carga desde Productos, con el botón «Vendido». Lo que vendiste por encargo se carga acá, con «Cargar encargo».
+          </p>
+          <div className="mt-4 flex flex-col items-center justify-center gap-2 sm:flex-row">
+            <Link href="/admin/productos" className="inline-flex h-11 items-center rounded-full bg-gray-900 px-5 text-[15px] font-medium text-white">
+              Ir a Productos
+            </Link>
+            <button type="button" onClick={() => setEditor('new')} className="inline-flex h-11 items-center rounded-full px-5 text-[15px] font-medium text-primary">
+              Cargar encargo
+            </button>
+          </div>
         </div>
       ) : (
         <>
@@ -252,7 +294,9 @@ export default function VentasPage() {
                       <td className="whitespace-nowrap px-4 py-3 text-gray-900">{formatDay(s.sold_on)}</td>
                       <td className="max-w-[280px] px-4 py-3 text-gray-900">
                         <span className="line-clamp-2">{s.product_title}</span>
-                        {s.note && <span className="mt-0.5 block text-[12px] text-gray-500">{s.note}</span>}
+                        {(saleKind(s) === 'encargo' || s.note) && (
+                          <span className="mt-0.5 block text-[12px] text-gray-500">{[saleKind(s) === 'encargo' ? 'Por encargo' : null, s.note].filter(Boolean).join(' · ')}</span>
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-gray-600">{s.size || '—'}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-gray-600">{CHANNEL_LABELS[s.channel] ?? s.channel}</td>
@@ -262,7 +306,10 @@ export default function VentasPage() {
                         {usd(profit)}
                         <span className="ml-1.5 font-normal text-gray-500">{percent(profit / Number(s.price_usd))}</span>
                       </td>
-                      <td className="px-2 py-3 text-right">
+                      <td className="whitespace-nowrap px-2 py-3 text-right">
+                        <button type="button" onClick={() => setEditor(s)} aria-label={`Corregir la venta de ${s.product_title}`} className="inline-flex h-9 w-9 items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-900">
+                          <Pencil className="h-4 w-4" aria-hidden />
+                        </button>
                         <button type="button" onClick={() => remove(s)} aria-label={`Borrar la venta de ${s.product_title}`} className="inline-flex h-9 w-9 items-center justify-center rounded-full text-gray-400 hover:bg-red-50 hover:text-red-600">
                           <Trash2 className="h-4 w-4" aria-hidden />
                         </button>
@@ -286,12 +333,18 @@ export default function VentasPage() {
                       <p className="mt-0.5 text-[13px] text-gray-500">
                         {formatDay(s.sold_on)} · {CHANNEL_LABELS[s.channel] ?? s.channel}
                         {s.size ? ` · Talle ${s.size}` : ''}
+                        {saleKind(s) === 'encargo' ? ' · Por encargo' : ''}
                       </p>
                       {s.note && <p className="mt-0.5 text-[13px] text-gray-500">{s.note}</p>}
                     </div>
-                    <button type="button" onClick={() => remove(s)} aria-label={`Borrar la venta de ${s.product_title}`} className="-mr-2 -mt-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-gray-400 active:bg-red-50 active:text-red-600">
-                      <Trash2 className="h-4 w-4" aria-hidden />
-                    </button>
+                    <div className="-mr-2 -mt-2 flex shrink-0">
+                      <button type="button" onClick={() => setEditor(s)} aria-label={`Corregir la venta de ${s.product_title}`} className="inline-flex h-11 w-11 items-center justify-center rounded-full text-gray-400 active:bg-gray-100 active:text-gray-900">
+                        <Pencil className="h-4 w-4" aria-hidden />
+                      </button>
+                      <button type="button" onClick={() => remove(s)} aria-label={`Borrar la venta de ${s.product_title}`} className="inline-flex h-11 w-11 items-center justify-center rounded-full text-gray-400 active:bg-red-50 active:text-red-600">
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </button>
+                    </div>
                   </div>
                   <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-gray-100 pt-3 text-[13px] tabular-nums">
                     <div className="min-w-0">

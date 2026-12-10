@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { amount, columnLetter, previewSheet, filterByMonth, formatDay, monthLabel, saleErrors, saleMonths, saleProfit, salesFileName, salesSheet, summarizeSales, todayAR, usd, type Sale, type SaleForm } from '@/lib/sales';
+import { amount, columnLetter, emptySaleEditForm, previewSheet, filterByMonth, formatDay, monthLabel, saleEditErrors, saleEditFormOf, saleEditPayload, saleErrors, saleKind, saleMonths, saleProfit, salesFileName, salesSheet, summarizeSales, todayAR, usd, type Sale, type SaleEditForm, type SaleForm } from '@/lib/sales';
 
 const sale = (over: Partial<Sale>): Sale => ({
   id: 'x', product_id: 'p', product_title: 'Jordan 4 "Flight Club"', size: '10', sold_on: '2026-12-09', channel: 'presencial',
@@ -52,13 +52,13 @@ describe('marcar como vendido', () => {
 describe('planilla de ventas', () => {
   const rows = [
     sale({ id: 'a', sold_on: '2026-12-09', channel: 'presencial', cost_usd: 200, price_usd: 325 }),
-    sale({ id: 'b', sold_on: '2026-12-02', channel: 'online', cost_usd: 150, price_usd: 220, size: null, note: 'Seña por transferencia' }),
+    sale({ id: 'b', sold_on: '2026-12-02', channel: 'online', cost_usd: 150, price_usd: 220, size: null, note: 'Seña por transferencia', kind: 'encargo', product_id: null }),
     sale({ id: 'c', sold_on: '2026-11-20', channel: 'online', cost_usd: 100.5, price_usd: 90 }),
   ];
 
   it('resume ventas, costo, ganancia y canal', () => {
-    expect(summarizeSales(rows)).toEqual({ count: 3, revenue: 635, cost: 450.5, profit: 184.5, margin: 184.5 / 635, online: 2, presencial: 1 });
-    expect(summarizeSales([])).toEqual({ count: 0, revenue: 0, cost: 0, profit: 0, margin: 0, online: 0, presencial: 0 });
+    expect(summarizeSales(rows)).toEqual({ count: 3, revenue: 635, cost: 450.5, profit: 184.5, margin: 184.5 / 635, online: 2, presencial: 1, encargo: 1 });
+    expect(summarizeSales([])).toEqual({ count: 0, revenue: 0, cost: 0, profit: 0, margin: 0, online: 0, presencial: 0, encargo: 0 });
   });
 
   it('filtra por mes', () => {
@@ -75,31 +75,76 @@ describe('planilla de ventas', () => {
   it('arma la hoja con encabezado, una fila por venta en orden de fecha y los totales', () => {
     const sheet = salesSheet(rows);
     expect(sheet).toHaveLength(5);
-    expect(sheet[0].map((c: any) => c.value)).toEqual(['Fecha de venta', 'Producto', 'Talle', 'Canal', 'Costo (USD)', 'Vendido a (USD)', 'Ganancia (USD)', 'Margen', 'Nota']);
+    expect(sheet[0].map((c: any) => c.value)).toEqual(['Fecha de venta', 'Producto', 'Talle', 'Canal', 'Origen', 'Costo (USD)', 'Vendido a (USD)', 'Ganancia (USD)', 'Margen', 'Nota']);
     // la más vieja primero
     const first = sheet[1] as any[];
     expect(first[0].value.toISOString()).toBe('2026-11-20T00:00:00.000Z');
     expect(first[0].format).toBe('dd/mm/yyyy');
     expect(first[3]).toBe('Online');
-    expect([first[4].value, first[5].value, first[6].value]).toEqual([100.5, 90, -10.5]);
+    // una venta sin el dato (cargada antes de que existiera la columna) es de stock
+    expect(first[4]).toBe('Stock');
+    expect([first[5].value, first[6].value, first[7].value]).toEqual([100.5, 90, -10.5]);
     expect((sheet[2] as any[])[2]).toBe('');
-    expect((sheet[2] as any[])[8]).toBe('Seña por transferencia');
+    expect((sheet[2] as any[])[4]).toBe('Encargo');
+    expect((sheet[2] as any[])[9]).toBe('Seña por transferencia');
     const total = sheet[4] as any[];
-    expect([total[4].value, total[5].value, total[6].value]).toEqual([450.5, 635, 184.5]);
+    expect([total[5].value, total[6].value, total[7].value]).toEqual([450.5, 635, 184.5]);
     expect(total[1].value).toBe('3 ventas');
     // todas las filas con las mismas columnas
-    expect(new Set(sheet.map((r) => r.length))).toEqual(new Set([9]));
+    expect(new Set(sheet.map((r) => r.length))).toEqual(new Set([10]));
   });
 
   it('la vista previa muestra exactamente la hoja que se descarga', () => {
     const sheet = salesSheet(rows);
     const preview = previewSheet(sheet);
     expect(preview).toHaveLength(sheet.length);
-    expect(preview[0].map((c) => c.text)).toEqual(['Fecha de venta', 'Producto', 'Talle', 'Canal', 'Costo (USD)', 'Vendido a (USD)', 'Ganancia (USD)', 'Margen', 'Nota']);
+    expect(preview[0].map((c) => c.text)).toEqual(['Fecha de venta', 'Producto', 'Talle', 'Canal', 'Origen', 'Costo (USD)', 'Vendido a (USD)', 'Ganancia (USD)', 'Margen', 'Nota']);
     expect(preview[0].every((c) => c.bold)).toBe(true);
-    expect(preview[1].map((c) => c.text)).toEqual(['20/11/2026', 'Jordan 4 "Flight Club"', '10', 'Online', '100,50', '90,00', '-10,50', '-12%', '']);
-    expect(preview[1].map((c) => c.align)).toEqual(['right', 'left', 'left', 'left', 'right', 'right', 'right', 'right', 'left']);
-    expect(preview[4].map((c) => c.text)).toEqual(['Total', '3 ventas', '', '', '450,50', '635,00', '184,50', '29%', '']);
-    expect(columnLetter(0) + columnLetter(8)).toBe('AI');
+    expect(preview[1].map((c) => c.text)).toEqual(['20/11/2026', 'Jordan 4 "Flight Club"', '10', 'Online', 'Stock', '100,50', '90,00', '-10,50', '-12%', '']);
+    expect(preview[1].map((c) => c.align)).toEqual(['right', 'left', 'left', 'left', 'left', 'right', 'right', 'right', 'right', 'left']);
+    expect(preview[4].map((c) => c.text)).toEqual(['Total', '3 ventas', '', '', '', '450,50', '635,00', '184,50', '29%', '']);
+    expect(columnLetter(0) + columnLetter(9)).toBe('AJ');
+  });
+});
+
+describe('venta por encargo y corrección de una venta', () => {
+  const edit = (over: Partial<SaleEditForm>): SaleEditForm => ({ title: 'Nike SB Dunk Low "Panda"', size: '9.5', soldOn: '2026-12-09', channel: 'presencial', cost: '180', price: '260', note: '', ...over });
+
+  it('con todo cargado se puede guardar, y el talle es opcional', () => {
+    expect(saleEditErrors(edit({}), '2026-12-09')).toEqual({});
+    expect(saleEditErrors(edit({ size: '' }), '2026-12-09')).toEqual({});
+  });
+
+  it('producto, fecha, canal, costo y precio son obligatorios', () => {
+    const e = saleEditErrors(emptySaleEditForm('2026-12-09'), '2026-12-09');
+    expect(Object.keys(e).sort()).toEqual(['channel', 'cost', 'price', 'title']);
+    expect(e.title).toBe('Escribí qué producto se vendió.');
+    expect(saleEditErrors(edit({ soldOn: '2026-12-10' }), '2026-12-09').soldOn).toBeDefined();
+    expect(saleEditErrors(edit({ price: '0' }), '2026-12-09').price).toBeDefined();
+  });
+
+  it('arma las columnas a guardar con los textos limpios y los importes como número', () => {
+    expect(saleEditPayload(edit({ title: '  Nike SB   Dunk Low  ', size: ' 9.5 ', cost: '180,50', note: '  seña 50%  ' }))).toEqual({
+      product_title: 'Nike SB Dunk Low', size: '9.5', sold_on: '2026-12-09', channel: 'presencial', cost_usd: 180.5, price_usd: 260, note: 'seña 50%',
+    });
+    expect(saleEditPayload(edit({ size: '', note: '' }))).toMatchObject({ size: null, note: null });
+  });
+
+  it('una venta cargada vuelve al formulario tal cual, y corregida cambia la planilla', () => {
+    const original = sale({ id: 'a', cost_usd: 200, price_usd: 325, note: 'Efectivo' });
+    const f = saleEditFormOf(original);
+    expect(f).toEqual({ title: 'Jordan 4 "Flight Club"', size: '10', soldOn: '2026-12-09', channel: 'presencial', cost: '200', price: '325', note: 'Efectivo' });
+    expect(saleEditErrors(f, '2026-12-09')).toEqual({});
+    const fixed = { ...original, ...saleEditPayload({ ...f, price: '300', soldOn: '2026-12-08' }) };
+    const row = salesSheet([fixed])[1] as any[];
+    expect(row[0].value.toISOString()).toBe('2026-12-08T00:00:00.000Z');
+    expect([row[6].value, row[7].value]).toEqual([300, 100]);
+  });
+
+  it('el origen sale de la venta: encargo solo si quedó marcado así', () => {
+    expect(saleKind(sale({ kind: 'encargo' }))).toBe('encargo');
+    expect(saleKind(sale({ kind: 'stock' }))).toBe('stock');
+    expect(saleKind(sale({ kind: null, product_id: null }))).toBe('stock');
+    expect(saleKind(sale({}))).toBe('stock');
   });
 });
