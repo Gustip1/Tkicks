@@ -6,6 +6,9 @@ import { Sheet, SheetHandleArea } from '@/components/ui/Sheet';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { SaleEditorSheet, type SaleEditorTarget } from '@/components/admin/SaleEditorSheet';
+import { ExpenseEditorSheet, type ExpenseEditorTarget } from '@/components/admin/ExpenseEditorSheet';
+import { ExpensesPanel } from '@/components/admin/ExpensesPanel';
+import { EXPENSES_COLUMNS, RESULT_COLUMNS, businessResult, expenseMonths, expensesSheet, filterExpensesByMonth, resultSheet, summarizeExpenses, type Expense } from '@/lib/expenses';
 import {
   CHANNEL_LABELS, SALES_COLUMNS, columnLetter, previewSheet, filterByMonth, formatDay, monthLabel, percent, saleKind, saleMonths, salesFileName, salesSheet, summarizeSales, usd, type Sale,
 } from '@/lib/sales';
@@ -15,7 +18,13 @@ import {
  * ventas por encargo, que se cargan a mano acá porque no están en la web. Cada
  * venta se puede corregir. Se filtra por mes y se descarga en Excel con todos
  * los datos (fecha, canal, origen, costo, precio de venta, ganancia).
+ *
+ * La pestaña Gastos suma publicidad, impuestos y demás (lib/expenses.ts) y
+ * muestra lo que queda después de pagarlos. Si hay gastos en el período, el
+ * Excel lleva además las hojas «Gastos» y «Resultado».
  */
+type Tab = 'ventas' | 'gastos';
+
 export default function VentasPage() {
   const supabase = useMemo(() => createBrowserClient(), []);
   const [sales, setSales] = useState<Sale[] | null>(null);
@@ -26,6 +35,17 @@ export default function VentasPage() {
   const [previewing, setPreviewing] = useState(false);
   const [editor, setEditor] = useState<SaleEditorTarget>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>('ventas');
+  const [expenses, setExpenses] = useState<Expense[] | null>(null);
+  const [expensesReady, setExpensesReady] = useState(true);
+  const [expenseEditor, setExpenseEditor] = useState<ExpenseEditorTarget>(null);
+  const [activeSheet, setActiveSheet] = useState(0);
+
+  const loadExpenses = useCallback(async () => {
+    const { data, error } = await supabase.from('expenses').select('*').order('spent_on', { ascending: false }).order('created_at', { ascending: false }).limit(5000);
+    setExpensesReady(!error);
+    setExpenses(error ? [] : ((data ?? []) as Expense[]));
+  }, [supabase]);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('sales').select('*').order('sold_on', { ascending: false }).order('created_at', { ascending: false }).limit(5000);
@@ -40,24 +60,38 @@ export default function VentasPage() {
 
   useEffect(() => {
     load();
-  }, [load]);
+    loadExpenses();
+  }, [load, loadExpenses]);
 
-  const months = useMemo(() => saleMonths(sales ?? []), [sales]);
+  // Meses con ventas o con gastos, del más nuevo al más viejo
+  const months = useMemo(() => [...new Set([...saleMonths(sales ?? []), ...expenseMonths(expenses ?? [])])].sort().reverse(), [sales, expenses]);
   const rows = useMemo(() => filterByMonth(sales ?? [], month), [sales, month]);
   const total = useMemo(() => summarizeSales(rows), [rows]);
-  // La hoja se arma una sola vez: la vista previa y la descarga salen de la misma
-  const sheet = useMemo(() => salesSheet(rows), [rows]);
-  const preview = useMemo(() => previewSheet(sheet), [sheet]);
+  const expenseRows = useMemo(() => filterExpensesByMonth(expenses ?? [], month), [expenses, month]);
+  // El libro se arma una sola vez: la vista previa y la descarga salen del mismo.
+  // Con gastos en el período lleva tres hojas; sin gastos, solo la de ventas.
+  const book = useMemo(() => {
+    const sheets = [{ name: 'Ventas', data: salesSheet(rows), columns: SALES_COLUMNS }];
+    if (expenseRows.length > 0) {
+      const summary = summarizeExpenses(expenseRows);
+      sheets.push({ name: 'Gastos', data: expensesSheet(expenseRows) as ReturnType<typeof salesSheet>, columns: EXPENSES_COLUMNS });
+      sheets.push({ name: 'Resultado', data: resultSheet(businessResult(total, summary), summary) as ReturnType<typeof salesSheet>, columns: RESULT_COLUMNS });
+    }
+    return sheets.map((s) => ({ ...s, preview: previewSheet(s.data) }));
+  }, [rows, expenseRows, total]);
+  const shownSheet = book[Math.min(activeSheet, book.length - 1)];
+  const hasData = rows.length > 0 || expenseRows.length > 0;
+  const periodLabel = month === 'all' ? 'Todo el historial' : monthLabel(month);
 
   const download = async () => {
-    if (downloading || rows.length === 0) return;
+    if (downloading || !hasData) return;
     setDownloading(true);
     setMessage(null);
     try {
       // La librería se baja recién al descargar
       const { default: writeExcelFile } = await import('write-excel-file/browser');
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await writeExcelFile(sheet as any, { columns: SALES_COLUMNS, sheet: 'Ventas', stickyRowsCount: 1, worker: false } as any).toFile(salesFileName(month));
+      await writeExcelFile(book.map((s) => ({ sheet: s.name, data: s.data, columns: s.columns, stickyRowsCount: 1 })) as any, { worker: false } as any).toFile(salesFileName(month));
     } catch {
       setMessage('No se pudo armar el Excel. Probá de nuevo.');
     } finally {
@@ -88,7 +122,28 @@ export default function VentasPage() {
     setNotice(created ? `Venta por encargo cargada: ${sale.product_title}.` : `Venta corregida: ${sale.product_title}.`);
   };
 
-  if (sales === null) {
+  const savedExpense = (expense: Expense, created: boolean) => {
+    setExpenses((list) => {
+      const rest = (list ?? []).filter((x) => x.id !== expense.id);
+      return [...rest, expense].sort((a, b) => b.spent_on.localeCompare(a.spent_on) || b.created_at.localeCompare(a.created_at));
+    });
+    if (month !== 'all' && !expense.spent_on.startsWith(month)) setMonth(expense.spent_on.slice(0, 7));
+    setExpenseEditor(null);
+    setMessage(null);
+    setNotice(created ? `Gasto cargado: ${expense.description}.` : `Gasto corregido: ${expense.description}.`);
+  };
+
+  const removeExpense = async (e: Expense) => {
+    if (!confirm(`¿Borrar el gasto "${e.description}" del ${formatDay(e.spent_on)}?`)) return;
+    const { error } = await supabase.from('expenses').delete().eq('id', e.id);
+    if (error) setMessage(`No se pudo borrar: ${error.message}`);
+    else {
+      setExpenses((list) => (list ?? []).filter((x) => x.id !== e.id));
+      setNotice(null);
+    }
+  };
+
+  if (sales === null || expenses === null) {
     return (
       <div className="space-y-4" aria-busy="true">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -115,6 +170,29 @@ export default function VentasPage() {
 
   return (
     <div className="space-y-4 md:space-y-6">
+      <div role="tablist" aria-label="Planilla" className="grid grid-cols-2 rounded-full bg-gray-100 p-1 sm:inline-grid sm:min-w-[280px]">
+        {(['ventas', 'gastos'] as Tab[]).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            id={`planilla-tab-${t}`}
+            aria-selected={tab === t}
+            aria-controls={`planilla-panel-${t}`}
+            onClick={() => {
+              setTab(t);
+              setNotice(null);
+            }}
+            className={cn(
+              'h-10 rounded-full px-5 text-[15px] font-medium transition-[background-color,color] duration-150',
+              tab === t ? 'bg-white text-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.12)]' : 'text-gray-600'
+            )}
+          >
+            {t === 'ventas' ? 'Ventas' : 'Gastos'}
+          </button>
+        ))}
+      </div>
+
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
           <label htmlFor="ventas-mes" className="text-sm text-gray-600">
@@ -126,7 +204,7 @@ export default function VentasPage() {
             onChange={(e) => setMonth(e.target.value)}
             className="h-11 min-w-0 rounded-xl border border-gray-300 bg-white px-3 text-[15px] text-gray-900 focus:border-gray-900 focus:outline-none"
           >
-            <option value="all">Todas las ventas</option>
+            <option value="all">Todo el historial</option>
             {months.map((m) => (
               <option key={m} value={m}>
                 {monthLabel(m)}
@@ -135,18 +213,23 @@ export default function VentasPage() {
           </select>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
+          {tab === 'ventas' && (
+            <button
+              type="button"
+              onClick={() => setEditor('new')}
+              className="col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-full border border-gray-300 bg-white px-5 text-[15px] font-medium text-gray-900 transition-[transform,opacity] duration-150 active:scale-[0.97]"
+            >
+              <Plus className="h-4 w-4" aria-hidden />
+              Cargar encargo
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setEditor('new')}
-            className="col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-full border border-gray-300 bg-white px-5 text-[15px] font-medium text-gray-900 transition-[transform,opacity] duration-150 active:scale-[0.97]"
-          >
-            <Plus className="h-4 w-4" aria-hidden />
-            Cargar encargo
-          </button>
-          <button
-            type="button"
-            onClick={() => setPreviewing(true)}
-            disabled={rows.length === 0}
+            onClick={() => {
+              setActiveSheet(tab === 'gastos' && book.length > 1 ? 1 : 0);
+              setPreviewing(true);
+            }}
+            disabled={!hasData}
             className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-gray-300 bg-white px-5 text-[15px] font-medium text-gray-900 transition-[transform,opacity] duration-150 active:scale-[0.97] disabled:opacity-40"
           >
             <Eye className="h-4 w-4" aria-hidden />
@@ -155,7 +238,7 @@ export default function VentasPage() {
           <button
             type="button"
             onClick={download}
-            disabled={downloading || rows.length === 0}
+            disabled={downloading || !hasData}
             className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-gray-900 px-5 text-[15px] font-medium text-white transition-[transform,opacity] duration-150 active:scale-[0.97] disabled:opacity-40"
           >
             <Download className="h-4 w-4" aria-hidden />
@@ -171,17 +254,17 @@ export default function VentasPage() {
             Vista previa del Excel
           </h2>
           <p className="mt-1.5 text-[15px] leading-snug text-gray-500">
-            {salesFileName(month)} · hoja «Ventas» · {month === 'all' ? 'todas las ventas' : monthLabel(month)}
+            {salesFileName(month)} · {book.length === 1 ? 'hoja «Ventas»' : `${book.length} hojas`} · {periodLabel.toLowerCase()}
           </p>
         </SheetHandleArea>
         <div className="mt-4 px-5 sm:px-8">
           {/* La hoja es más ancha que el celular: se desliza de costado, como en Excel */}
-          <div className="overflow-x-auto rounded-lg border border-gray-300" tabIndex={0} role="region" aria-label="Hoja de cálculo de ventas">
+          <div className="overflow-x-auto rounded-lg border border-gray-300" tabIndex={0} role="region" aria-label={`Hoja de cálculo: ${shownSheet.name}`}>
             <table className="border-collapse text-[13px] tabular-nums">
               <thead>
                 <tr>
                   <th className="sticky left-0 z-10 w-9 border-b border-r border-gray-300 bg-gray-100" />
-                  {SALES_COLUMNS.map((c, i) => (
+                  {shownSheet.columns.map((c, i) => (
                     <th key={i} scope="col" style={{ minWidth: `${Math.round(c.width * 6.4)}px` }} className="border-b border-r border-gray-300 bg-gray-100 px-2 py-1 text-center font-normal text-gray-500 last:border-r-0">
                       {columnLetter(i)}
                     </th>
@@ -189,7 +272,7 @@ export default function VentasPage() {
                 </tr>
               </thead>
               <tbody>
-                {preview.map((row, r) => (
+                {shownSheet.preview.map((row, r) => (
                   <tr key={r}>
                     <th scope="row" className="sticky left-0 z-10 border-b border-r border-gray-300 bg-gray-100 px-2 py-1.5 text-center font-normal text-gray-500">
                       {r + 1}
@@ -211,9 +294,33 @@ export default function VentasPage() {
               </tbody>
             </table>
           </div>
+          {/* Las hojas del archivo, abajo, como en Excel */}
+          {book.length > 1 && (
+            <div role="tablist" aria-label="Hojas del archivo" className="mt-2 flex gap-1 overflow-x-auto">
+              {book.map((s, i) => (
+                <button
+                  key={s.name}
+                  type="button"
+                  role="tab"
+                  aria-selected={shownSheet === s}
+                  onClick={() => setActiveSheet(i)}
+                  className={cn(
+                    'min-h-[44px] shrink-0 rounded-lg border px-4 text-[14px] transition-[background-color,border-color,color] duration-150',
+                    shownSheet === s ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 bg-white text-gray-700'
+                  )}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+          )}
           <p className="mt-2 text-[13px] leading-snug text-gray-500">
-            Así queda el archivo: {rows.length} {rows.length === 1 ? 'venta' : 'ventas'}, de la más vieja a la más nueva, y los totales al final. Las fechas y los importes
-            se guardan como fecha y número, para poder sumar y filtrar.
+            {shownSheet.name === 'Ventas'
+              ? `Así queda la hoja: ${rows.length} ${rows.length === 1 ? 'venta' : 'ventas'}, de la más vieja a la más nueva, y los totales al final.`
+              : shownSheet.name === 'Gastos'
+                ? `Así queda la hoja: ${expenseRows.length} ${expenseRows.length === 1 ? 'gasto' : 'gastos'}, del más viejo al más nuevo, y el total al final.`
+                : 'Así queda la hoja: de lo vendido a la ganancia final, con cada tipo de gasto.'}{' '}
+            Las fechas y los importes se guardan como fecha y número, para poder sumar y filtrar.
           </p>
         </div>
         <div className="sticky bottom-0 mt-4 flex flex-col gap-1 bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-16px_24px_#fff] sm:flex-row-reverse sm:gap-3 sm:px-8 sm:pb-7">
@@ -227,6 +334,7 @@ export default function VentasPage() {
       </Sheet>
 
       <SaleEditorSheet target={editor} onClose={() => setEditor(null)} onSaved={saved} />
+      <ExpenseEditorSheet target={expenseEditor} onClose={() => setExpenseEditor(null)} onSaved={savedExpense} />
 
       {message && (
         <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -239,6 +347,29 @@ export default function VentasPage() {
         </p>
       )}
 
+      {tab === 'gastos' ? (
+        <div role="tabpanel" id="planilla-panel-gastos" aria-labelledby="planilla-tab-gastos">
+          {expensesReady ? (
+            <ExpensesPanel
+              expenses={expenseRows}
+              sales={total}
+              periodLabel={periodLabel}
+              onAdd={() => setExpenseEditor('new')}
+              onEdit={(e) => setExpenseEditor(e)}
+              onRemove={removeExpense}
+            />
+          ) : (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 md:p-6">
+              <h2 className="font-semibold text-amber-900">Falta preparar los gastos</h2>
+              <p className="mt-2 text-sm leading-relaxed text-amber-900">
+                Entrá a Supabase → SQL Editor, pegá el contenido de <span className="font-mono">supabase/migration-gastos.sql</span> y tocá Run. Es una sola vez; después
+                recargá esta página.
+              </p>
+            </div>
+          )}
+        </div>
+      ) : (
+      <div role="tabpanel" id="planilla-panel-ventas" aria-labelledby="planilla-tab-ventas" className="space-y-4 md:space-y-6">
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: 'Ventas', value: String(total.count), note: `${total.online} online · ${total.presencial} presencial${total.encargo ? ` · ${total.encargo} por encargo` : ''}` },
@@ -365,6 +496,8 @@ export default function VentasPage() {
             })}
           </ul>
         </>
+      )}
+      </div>
       )}
     </div>
   );
