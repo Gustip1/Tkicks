@@ -90,13 +90,28 @@ export const DEFAULT_PROMO_BANNER_CONTENT: PromoBannerContent = {
 };
 
 export interface InstallmentsPromoContent {
-  /** Si está activo, las 3 cuotas no tienen recargo (y se muestra el popup en todo el sitio). */
+  /** Si está activo, las 3 cuotas no tienen recargo. */
   active: boolean;
+  /**
+   * Si con la promo activa se muestra el popup al entrar. Se prende y se apaga
+   * aparte en /admin/ajustes (dic 2026): la promo puede seguir sin el popup.
+   */
+  popup: boolean;
 }
 
 export const DEFAULT_INSTALLMENTS_PROMO_CONTENT: InstallmentsPromoContent = {
   active: false,
+  popup: true,
 };
+
+/**
+ * Lo guardado en settings.installments_promo. Los valores viejos solo traen
+ * `active`: sin dato, el popup va prendido, como funcionaba hasta ahora.
+ */
+export function parseInstallmentsPromo(value: unknown): InstallmentsPromoContent {
+  const v = (value ?? {}) as { active?: unknown; popup?: unknown };
+  return { active: v.active === true, popup: v.popup !== false };
+}
 
 /**
  * Cuántas marcas de la home se ven antes del botón "Ver X marcas más".

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { revalidateHome } from '@/lib/admin/revalidateHome';
 import { ACCOUNT_NOTICE_SETTING_KEY } from '@/lib/accountNotice';
+import { parseInstallmentsPromo } from '@/lib/homeContent';
 import { PaymentAccountSettings } from '@/components/admin/PaymentAccountSettings';
 
 export default function AdminSettingsPage() {
@@ -13,6 +14,7 @@ export default function AdminSettingsPage() {
   const [success, setSuccess] = useState<string | null>(null);
 
   const [installmentsPromoActive, setInstallmentsPromoActive] = useState(false);
+  const [installmentsPopup, setInstallmentsPopup] = useState(true);
   const [savingPromo, setSavingPromo] = useState(false);
   const [promoMessage, setPromoMessage] = useState<string | null>(null);
 
@@ -51,7 +53,9 @@ export default function AdminSettingsPage() {
         .select('value')
         .eq('key', 'installments_promo')
         .maybeSingle();
-      setInstallmentsPromoActive(Boolean((data?.value as { active?: boolean } | null)?.active));
+      const promo = parseInstallmentsPromo(data?.value);
+      setInstallmentsPromoActive(promo.active);
+      setInstallmentsPopup(promo.popup);
     };
     void fetchInstallmentsPromo();
 
@@ -94,7 +98,8 @@ export default function AdminSettingsPage() {
     const supabase = createBrowserClient();
     const { error: upsertError } = await supabase
       .from('settings')
-      .upsert({ key: 'installments_promo', value: { active: next } }, { onConflict: 'key' });
+      // Los dos interruptores viven en el mismo valor: se guarda siempre con los dos
+      .upsert({ key: 'installments_promo', value: { active: next, popup: installmentsPopup } }, { onConflict: 'key' });
 
     if (upsertError) {
       setPromoMessage(`Error al guardar: ${upsertError.message}`);
@@ -102,6 +107,30 @@ export default function AdminSettingsPage() {
       setInstallmentsPromoActive(next);
       setPromoMessage(next ? '✓ Promo activada — se muestra en toda la web' : '✓ Promo desactivada — vuelve el recargo del 10%');
       await revalidateHome();
+    }
+    setSavingPromo(false);
+  };
+
+  const handleToggleInstallmentsPopup = async () => {
+    const next = !installmentsPopup;
+    setSavingPromo(true);
+    setPromoMessage(null);
+    const supabase = createBrowserClient();
+    const { error: upsertError } = await supabase
+      .from('settings')
+      .upsert({ key: 'installments_promo', value: { active: installmentsPromoActive, popup: next } }, { onConflict: 'key' });
+
+    if (upsertError) {
+      setPromoMessage(`Error al guardar: ${upsertError.message}`);
+    } else {
+      setInstallmentsPopup(next);
+      setPromoMessage(
+        next
+          ? installmentsPromoActive
+            ? 'Popup activado: aparece al entrar a la web.'
+            : 'Popup activado: va a aparecer cuando actives la promo.'
+          : 'Popup desactivado: la promo sigue igual, sin el aviso al entrar.'
+      );
     }
     setSavingPromo(false);
   };
@@ -244,8 +273,8 @@ export default function AdminSettingsPage() {
       <div className="bg-white shadow-sm rounded-lg p-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-4">Promo: 3 cuotas sin interés</h2>
         <p className="text-sm text-gray-500 mb-4 max-w-lg">
-          Cuando está activa, el pago en 3 cuotas con tarjeta no tiene el 10% de recargo (mismo precio que efectivo/transferencia)
-          y se muestra el popup de la promo a todos los visitantes del sitio. Desactivala para volver al recargo normal.
+          Cuando está activa, el pago en 3 cuotas con tarjeta no tiene el 10% de recargo (mismo precio que efectivo/transferencia).
+          Desactivala para volver al recargo normal. El popup que la anuncia al entrar a la web se prende y se apaga aparte.
         </p>
         <div className="flex items-center gap-3 max-w-sm">
           <button
@@ -266,6 +295,32 @@ export default function AdminSettingsPage() {
           </button>
           <span className="text-sm font-medium text-gray-700">
             {installmentsPromoActive ? 'Activa — sin recargo' : 'Inactiva — 10% de recargo'}
+          </span>
+        </div>
+        <div className="mt-4 flex items-center gap-3 max-w-lg">
+          <button
+            type="button"
+            onClick={handleToggleInstallmentsPopup}
+            disabled={savingPromo}
+            role="switch"
+            aria-checked={installmentsPopup}
+            aria-label="Popup de la promo de 3 cuotas"
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
+              installmentsPopup ? 'bg-emerald-500' : 'bg-gray-300'
+            }`}
+          >
+            <span
+              className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+                installmentsPopup ? 'translate-x-6' : 'translate-x-1'
+              }`}
+            />
+          </button>
+          <span className="text-sm font-medium text-gray-700">
+            {installmentsPopup
+              ? installmentsPromoActive
+                ? 'Popup activado — aparece al entrar'
+                : 'Popup activado — aparece cuando actives la promo'
+              : 'Popup desactivado — la promo no se anuncia al entrar'}
           </span>
         </div>
         {promoMessage && <p className="mt-3 text-sm text-gray-600">{promoMessage}</p>}

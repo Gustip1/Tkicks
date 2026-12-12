@@ -30,7 +30,7 @@ const SEEN_KEY = 'tk-cupon-popup';
 export const SAVED_COUPON_KEY = 'tk-cupon';
 
 /** Páginas donde no se interrumpe: está comprando, entrando o leyendo algo puntual */
-const QUIET = ['/admin', '/checkout', '/login', '/register', '/account', '/orders', '/track', '/terminos', '/privacidad', '/sorteo'];
+export const QUIET = ['/admin', '/checkout', '/login', '/register', '/account', '/orders', '/track', '/terminos', '/privacidad', '/sorteo'];
 
 type Result = { delivery: 'whatsapp' } | { delivery: 'later' } | { delivery: 'screen'; code: string; headline: string; conditions: string[] };
 

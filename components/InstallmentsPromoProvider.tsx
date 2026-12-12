@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { createBrowserClient } from '@/lib/supabase/client';
-import { InstallmentsPromoContent, DEFAULT_INSTALLMENTS_PROMO_CONTENT } from '@/lib/homeContent';
+import { InstallmentsPromoContent, DEFAULT_INSTALLMENTS_PROMO_CONTENT, parseInstallmentsPromo } from '@/lib/homeContent';
 
 const InstallmentsPromoContext = createContext<InstallmentsPromoContent>(DEFAULT_INSTALLMENTS_PROMO_CONTENT);
 
@@ -26,8 +26,7 @@ export function InstallmentsPromoProvider({ children }: { children: ReactNode })
       .select('value')
       .eq('key', 'installments_promo')
       .maybeSingle();
-    const value = data?.value as Partial<InstallmentsPromoContent> | undefined;
-    if (value) setPromo({ ...DEFAULT_INSTALLMENTS_PROMO_CONTENT, ...value });
+    if (data?.value) setPromo(parseInstallmentsPromo(data.value));
   }, []);
 
   useEffect(() => {
