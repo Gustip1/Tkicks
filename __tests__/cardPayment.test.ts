@@ -362,8 +362,18 @@ describe('plan de Payway según la promo de 3 cuotas sin interés', () => {
     expect(await charge(3, false)).toMatchObject({ installments: 13, amount: 16500000 });
   });
 
-  it('con la promo, 3 cuotas van por el plan común y sin recargo', async () => {
-    expect(await charge(3, true)).toMatchObject({ installments: 3, amount: 15000000 });
+  it('con la promo, 3 cuotas van sin recargo y por el mismo plan MiPyME', async () => {
+    // El plan común (código 3) se probó en dic 2026: los bancos rechazaban todos los cobros
+    expect(await charge(3, true)).toMatchObject({ installments: 13, amount: 15000000 });
+  });
+
+  it('si se cambia el plan de las 3 cuotas, la promo lo sigue salvo que tenga el suyo', async () => {
+    process.env.PAYWAY_INSTALLMENTS_3 = '7';
+    expect(await charge(3, false)).toMatchObject({ installments: 7 });
+    expect(await charge(3, true)).toMatchObject({ installments: 7 });
+    process.env.PAYWAY_INSTALLMENTS_3_PROMO = '3';
+    expect(await charge(3, true)).toMatchObject({ installments: 3 });
+    expect(await charge(3, false)).toMatchObject({ installments: 7 });
   });
 
   it('6 cuotas siguen por Cuota MiPyME 6 con 20%, con o sin promo', async () => {
@@ -376,8 +386,8 @@ describe('plan de Payway según la promo de 3 cuotas sin interés', () => {
   });
 
   it('el plan de la promo se puede cambiar sin tocar código', async () => {
-    process.env.PAYWAY_INSTALLMENTS_3_PROMO = '13';
-    expect(await charge(3, true)).toMatchObject({ installments: 13, amount: 15000000 });
+    process.env.PAYWAY_INSTALLMENTS_3_PROMO = '3';
+    expect(await charge(3, true)).toMatchObject({ installments: 3, amount: 15000000 });
     expect(paywayPlanCode({ installmentsCode: { 1: 1, 3: 13, 6: 16 }, promoThreeCode: 3 }, 3, true)).toBe(3);
   });
 });

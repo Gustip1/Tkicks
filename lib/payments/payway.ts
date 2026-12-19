@@ -20,10 +20,13 @@ import { BillingAddress, CardBrand, CardInstallments, phoneWithCountry, province
  *   el cliente elige 3 cuotas con recargo. Por defecto 13 = Cuota MiPyME 3 (ex
  *   Cuota Simple / Ahora 3).
  * - PAYWAY_INSTALLMENTS_3_PROMO (opcional): el plan de las 3 cuotas mientras la
- *   promo "3 cuotas sin interés" está activa. Por defecto 3 = el plan común de
- *   3 cuotas de Payway (pedido del dueño, dic 2026: la promo no va por MiPyME).
- *   Si el banco lo rechaza porque el sitio no lo tiene habilitado, poner 13 acá
- *   vuelve a MiPyME sin tocar código.
+ *   promo "3 cuotas sin interés" está activa. Por defecto el mismo que sin
+ *   promo (Cuota MiPyME 3, plan 13). Se probó mandarlas por el plan común de
+ *   Payway (código 3, pedido del dueño) del 12 al 19 de dic de 2026 y los
+ *   bancos rechazaron los 7 intentos, con 4 tarjetas Visa y Mastercard
+ *   distintas ("5 DENEGADA", "12 TRANSAC. INVALIDA"), aunque la consola de
+ *   Payway lo mostraba habilitado. Para volver a probarlo cuando Payway
+ *   confirme que está activo: poner 3 en esta variable, sin tocar código.
  * - PAYWAY_INSTALLMENTS_6 (opcional): lo mismo para 6 cuotas. Por defecto 16 =
  *   Cuota MiPyME 6.
  * - PAYWAY_CYBERSOURCE=off (opcional): apaga el control de fraude. El sitio de
@@ -140,16 +143,17 @@ export function paywayServerConfig(): ServerConfig | null {
       3: Number(env('PAYWAY_INSTALLMENTS_3')) || 13,
       6: Number(env('PAYWAY_INSTALLMENTS_6')) || 16,
     },
-    promoThreeCode: Number(env('PAYWAY_INSTALLMENTS_3_PROMO')) || 3,
+    promoThreeCode: Number(env('PAYWAY_INSTALLMENTS_3_PROMO')) || Number(env('PAYWAY_INSTALLMENTS_3')) || 13,
     cybersource: cybersourceOn(),
     sandbox: !isProduction(),
   };
 }
 
 /**
- * Plan que se le pide a Payway. Las 3 cuotas van por Cuota MiPyME 3 cuando
- * llevan recargo y por el plan común de 3 cuotas cuando la promo sin interés
- * está activa. 1 pago y 6 cuotas (Cuota MiPyME 6) no dependen de la promo.
+ * Plan que se le pide a Payway. Las 3 cuotas van por Cuota MiPyME 3, con o sin
+ * promo: la promo solo saca el recargo. El plan de la promo se puede cambiar
+ * aparte (PAYWAY_INSTALLMENTS_3_PROMO) sin tocar el de las cuotas con recargo.
+ * 1 pago y 6 cuotas (Cuota MiPyME 6) no dependen de la promo.
  */
 export function paywayPlanCode(
   cfg: Pick<ServerConfig, 'installmentsCode' | 'promoThreeCode'>,
