@@ -5,6 +5,7 @@ import { revalidateHome } from '@/lib/admin/revalidateHome';
 import { ACCOUNT_NOTICE_SETTING_KEY } from '@/lib/accountNotice';
 import { parseInstallmentsPromo } from '@/lib/homeContent';
 import { PaymentAccountSettings } from '@/components/admin/PaymentAccountSettings';
+import { AdsCatalogCard } from '@/components/admin/AdsCatalogCard';
 
 export default function AdminSettingsPage() {
   const [rate, setRate] = useState<number>(0);
@@ -325,6 +326,8 @@ export default function AdminSettingsPage() {
         </div>
         {promoMessage && <p className="mt-3 text-sm text-gray-600">{promoMessage}</p>}
       </div>
+
+      <AdsCatalogCard />
 
       <div className="bg-white shadow-sm rounded-lg p-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-4">Ofertas (negociar precio)</h2>

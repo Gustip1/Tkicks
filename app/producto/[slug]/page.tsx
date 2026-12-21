@@ -7,6 +7,7 @@ import { ProductView } from './parts/ProductView';
 import type { Review } from '@/components/landing/Reviews';
 import { ProductGone } from './parts/ProductGone';
 import { ProductViews, summarizeViews, ViewRow, VIEWS_WINDOW_MS } from '@/lib/productViews';
+import { brandFromTitle, isUsed } from '@/lib/productFeed';
 
 /**
  * Ficha de producto, resuelta en el servidor.
@@ -132,6 +133,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
   // Solo si se puede comprar: en un agotado el contador no suma nada
   const views = inStock ? await getViews(product.slug) : null;
 
+  const brandLabel = brandName ?? brandFromTitle(product.title);
   // Datos estructurados: le dicen a Google qué es, cuánto sale y si hay stock
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -139,15 +141,18 @@ export default async function ProductPage({ params }: { params: { slug: string }
     name: product.title,
     image: (product.images ?? []).map((i) => i.url),
     description: product.description || undefined,
-    sku: String(product.id),
-    brand: brandName ? { '@type': 'Brand', name: brandName } : undefined,
+    // El slug es el identificador del producto en el píxel y en /catalogo.xml:
+    // acá va el mismo para que Meta y Google los reconozcan como uno solo
+    sku: product.slug,
+    productID: product.slug,
+    brand: brandLabel ? { '@type': 'Brand', name: brandLabel } : undefined,
     offers: {
       '@type': 'Offer',
       url: `${SITE}/producto/${product.slug}`,
       priceCurrency: 'USD',
       price: activePrice(product).toFixed(2),
       availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-      itemCondition: 'https://schema.org/NewCondition',
+      itemCondition: isUsed(product.title, product.description) ? 'https://schema.org/UsedCondition' : 'https://schema.org/NewCondition',
       seller: { '@type': 'Organization', name: 'Tkicks' },
     },
   };
