@@ -132,6 +132,7 @@ export default function AdminSettingsPage() {
             : 'Popup activado: va a aparecer cuando actives la promo.'
           : 'Popup desactivado: la promo sigue igual, sin el aviso al entrar.'
       );
+      await revalidateHome();
     }
     setSavingPromo(false);
   };

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useMemo, useRef, useState } from 'react';
 import { Product, subcategoryLabel } from '@/types/db';
-import { formatARS, cn } from '@/lib/utils';
+import { formatARS, cn, sizeLabel, sizeName } from '@/lib/utils';
 import { Ars, useDolarRate } from '@/components/DolarRateProvider';
 import { useInstallmentsPromo } from '@/components/InstallmentsPromoProvider';
 import { useComingSoon } from '@/components/ComingSoonProvider';
@@ -179,7 +179,7 @@ export function ProductCard({ product, size = 'normal', priority = false }: Prod
         ) : product.is_new && !isSoldOut ? (
           <p className="t-fine font-semibold text-[#b64400] mb-1">Nuevo</p>
         ) : (
-          <p className="t-fine text-gray-500 mb-1 capitalize">{categoryLabel}</p>
+          <p className="t-fine text-gray-600 mb-1 capitalize">{categoryLabel}</p>
         )}
 
         <h3 className={cn(
@@ -194,9 +194,10 @@ export function ProductCard({ product, size = 'normal', priority = false }: Prod
             dato y no como sello sobre la foto (estaría en casi todas). */}
         {availableSizes.length > 0 && (
           <p className="mb-1.5 sm:mb-2 text-[13px] sm:text-[14px] text-gray-600 tabular-nums">
-            {availableSizes.length === 1 ? 'Talle' : 'Talles'} {availableSizes.slice(0, 4).join(', ')}
+            {availableSizes.length === 1 ? sizeLabel(availableSizes[0]) : `Talles ${availableSizes.slice(0, 4).map(sizeName).join(', ')}`}
             {availableSizes.length > 4 && ` +${availableSizes.length - 4}`}
-            {totalStock === 1 && ' · Última unidad'}
+            {/* Corto, para que en el celular entre en un renglón */}
+            {totalStock === 1 && ' · queda 1'}
           </p>
         )}
 
@@ -208,10 +209,10 @@ export function ProductCard({ product, size = 'normal', priority = false }: Prod
               hasSale ? 'text-red-600' : 'text-gray-900',
             )}>
               ${activePrice.toFixed(2)}
-              <span className="text-xs text-gray-500 font-normal ml-0.5 align-top">USD</span>
+              <span className="text-xs text-gray-600 font-normal ml-0.5 align-top">USD</span>
             </span>
             {hasSale && (
-              <span className="text-xs text-gray-400 line-through font-normal">
+              <span className="text-xs text-gray-600 line-through font-normal">
                 ${Number(product.price).toFixed(2)}
               </span>
             )}
@@ -226,21 +227,23 @@ export function ProductCard({ product, size = 'normal', priority = false }: Prod
               <Ars>{formatARS(priceInArs)}</Ars>
             </span>
             {hasSale && (
-              <span className="hidden sm:inline text-xs text-gray-400 line-through font-normal">
+              <span className="hidden sm:inline text-xs text-gray-600 line-through font-normal">
                 <Ars>{formatARS(Number(product.price) * dolarOficial)}</Ars>
               </span>
             )}
           </div>
 
-          {/* Cuotas: una línea de texto, sin píldora ni botón. La aclaración de que los
-              precios son en USD al cambio oficial vive en el pie y en la ficha: repetida
-              en cada tarjeta era ruido (y un botón de 16px imposible de tocar). */}
+          {/* Cuotas: texto solo, sin píldora ni botón. Con la promo el importe va en
+              tinta y con peso; antes iba en rojo y se confundía con una rebaja. Si no
+              entra en un renglón se parte antes de "sin interés", nunca en el importe.
+              La aclaración de que los precios son en USD al cambio oficial vive en el
+              pie y en la ficha: repetida en cada tarjeta era ruido. */}
           {!isSoldOut && (
-            <p className={cn('pt-0.5 text-[12px] sm:text-[13px] tabular-nums', promoOn ? 'text-red-600' : 'text-gray-500')}>
-              <Ars>
-                3 cuotas de {formatARS(cardArs / 3)}
-                {promoOn ? ' sin interés' : ''}
-              </Ars>
+            <p className="flex flex-wrap gap-x-1 pt-0.5 text-[13px] leading-[1.3] tabular-nums text-gray-600">
+              <span className={cn('whitespace-nowrap', promoOn && 'font-semibold text-gray-900')}>
+                <Ars>3 × {formatARS(cardArs / 3)}</Ars>
+              </span>
+              <span className="whitespace-nowrap">{promoOn ? 'sin interés' : 'con tarjeta'}</span>
             </p>
           )}
         </div>

@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Check, Copy } from 'lucide-react';
 import { Sheet } from '@/components/ui/Sheet';
+import { useInstallmentsPromo } from '@/components/InstallmentsPromoProvider';
+import { CampaignArt } from '@/components/promo/CampaignArt';
+import { useCampaignArt } from '@/components/promo/useCampaignArt';
 import { rememberedPhone } from '@/lib/contact';
 import { validPhone } from '@/lib/leads';
 import { trackEvent } from '@/lib/analytics/track';
@@ -23,6 +26,10 @@ import logo from '@/public/logo-white.png';
  *
  * El código no viaja al navegador hasta que dejan el número: si WhatsApp está
  * conectado llega por ahí; si no, se muestra acá mismo.
+ *
+ * Misma familia que el de la promo (PromoModal): tarjeta negra, la foto de la
+ * zapatilla y el número en letra enorme. Recuerda el envío gratis y, si está
+ * activa, las 3 cuotas: se suman al descuento.
  */
 
 const SEEN_KEY = 'tk-cupon-popup';
@@ -65,9 +72,10 @@ export function CouponPopup() {
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [copied, setCopied] = useState(false);
-  // La foto se baja antes de abrir; si no llegó a tiempo, el popup sale sin foto (no aparece a mitad de camino)
-  const photoLoaded = useRef(false);
-  const [photo, setPhoto] = useState<string | null>(null);
+  const { active: promoOn } = useInstallmentsPromo();
+  const artReady = useCampaignArt(content !== null);
+  const artReadyRef = useRef(artReady);
+  artReadyRef.current = artReady;
 
   const quiet = QUIET.some((p) => pathname.startsWith(p));
   const quietRef = useRef(quiet);
@@ -90,27 +98,21 @@ export function CouponPopup() {
   }, []);
 
   useEffect(() => {
-    if (!content?.image) return;
-    const img = new Image();
-    img.onload = () => {
-      photoLoaded.current = true;
-    };
-    img.src = content.image;
-  }, [content]);
-
-  useEffect(() => {
     if (!content || shown.current) return;
     let timer: ReturnType<typeof setTimeout>;
     const tryOpen = () => {
       // Espera si no está mirando, si está en una página tranquila o si hay otra
       // cosa abierta (los popups, el menú y el carrito bloquean el scroll del body)
       const busy = document.visibilityState !== 'visible' || quietRef.current || document.body.style.overflow === 'hidden';
+      if (!busy && !artReadyRef.current) {
+        timer = setTimeout(tryOpen, 300);
+        return;
+      }
       if (busy) {
         timer = setTimeout(tryOpen, 4000);
         return;
       }
       shown.current = true;
-      setPhoto(photoLoaded.current ? content.image ?? null : null);
       setPhone(rememberedPhone());
       setOpen(true);
       trackEvent('coupon_popup_shown', 'promo', {});
@@ -201,31 +203,23 @@ export function CouponPopup() {
       tone="dark"
       placement="center"
       flushBottom
-      className={photo ? 'max-w-[400px] sm:max-w-[420px] md:max-w-[860px]' : 'max-w-[400px] sm:max-w-[440px]'}
+      className="max-w-[400px] sm:max-w-[420px] md:max-w-[880px]"
       // En el celular la X queda sobre la foto; en escritorio, sobre el panel negro
-      closeClassName={photo ? 'bg-black/45 text-white backdrop-blur-md md:bg-white/10 md:text-white/70 md:backdrop-blur-none' : undefined}
+      closeClassName="bg-black/45 text-white backdrop-blur-md md:bg-white/10 md:text-white/70 md:backdrop-blur-none"
     >
-      <div className={photo ? 'md:grid md:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)]' : undefined}>
-        {/* Una foto de la tienda (la portada de zapatillas): es lo que lo hace de Tkicks y no una plantilla */}
-        {photo && (
-          <div className="promo-photo-frame relative overflow-hidden bg-[#0b0b0c] md:min-h-[560px]" aria-hidden>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              // La original: la miniatura de las portadas es cuadrada con bordes blancos
-              src={photo}
-              alt=""
-              // Un poco más ancha que el marco: las portadas subidas traen un filo blanco en los bordes
-              className="promo-photo absolute inset-y-0 left-[-2%] h-full w-[104%] max-w-none object-cover object-[center_46%]"
-            />
-          </div>
-        )}
-
-        <div className="flex min-w-0 flex-col justify-center px-6 pb-5 pt-6 sm:px-8 sm:pb-7 sm:pt-8 md:px-11 md:py-11">
+      <div className="promo-coupon-grid md:grid md:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)]">
+        <CampaignArt className={list ? 'promo-art--coupon promo-art--list' : 'promo-art--coupon'}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logo.src} alt="Tkicks" width={logo.width} height={logo.height} className="promo-rise h-[26px] w-auto self-start md:h-[30px]" style={{ ['--i' as string]: 0 }} />
+          <img src={logo.src} alt="Tkicks" width={logo.width} height={logo.height} className="absolute left-5 top-4 h-[24px] w-auto md:hidden" />
+        </CampaignArt>
+
+        <div className="flex min-w-0 flex-col justify-center px-6 pb-5 pt-5 sm:px-8 sm:pb-7 md:px-11 md:py-10">
+          {/* En el celular el logo va sobre la foto; sin lugar para la foto (pantalla baja, teclado abierto), acá */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={logo.src} alt="" width={logo.width} height={logo.height} className="promo-panel-logo mb-4 h-[24px] w-auto self-start md:mb-6 md:h-[32px]" />
 
           {result ? (
-            <div className="step-enter mt-5 md:mt-7">
+            <div className="step-enter">
               {result.delivery === 'screen' ? (
                 <>
                   <h2 id={`${id}-title`} className="pr-8 text-[26px] font-semibold leading-[1.1] tracking-[-0.02em] text-white md:text-[32px]">
@@ -245,7 +239,7 @@ export function CouponPopup() {
                       {copied ? 'Copiado' : 'Copiar'}
                     </span>
                   </button>
-                  {result.conditions.length > 0 && <p className="mt-3 text-[13px] leading-snug text-white/50">{result.conditions.join(' · ')}</p>}
+                  {result.conditions.length > 0 && <p className="mt-3 text-[13px] leading-snug text-white/60">{result.conditions.join(' · ')}</p>}
                 </>
               ) : (
                 <>
@@ -266,7 +260,7 @@ export function CouponPopup() {
               </div>
             </div>
           ) : (
-            <form onSubmit={submit} noValidate className="mt-5 md:mt-7">
+            <form onSubmit={submit} noValidate>
               <h2
                 id={`${id}-title`}
                 style={{ ['--i' as string]: 1 }}
@@ -281,7 +275,7 @@ export function CouponPopup() {
                   {single ? (
                     <p className="flex items-end gap-3 text-white">
                       <span className="sr-only">{figures[0].raw} de descuento</span>
-                      <span aria-hidden className="flex items-start font-semibold leading-[0.86] tracking-[-0.055em] tabular-nums">
+                      <span aria-hidden className="-ml-[3px] flex items-start font-semibold leading-[0.86] tracking-[-0.055em]">
                         {figures[0].currency && (
                           <span className="mr-1.5 mt-[0.5em] text-[22px] leading-none tracking-[-0.01em] text-white/60 md:text-[26px]">{figures[0].currency}</span>
                         )}
@@ -298,27 +292,30 @@ export function CouponPopup() {
                     <>
                       <ul className="flex" aria-label="Descuentos">
                         {figures.map((f, i) => (
-                          <li key={f.raw} className={`flex items-start font-semibold leading-none tracking-[-0.04em] text-white tabular-nums ${i > 0 ? 'ml-4 border-l border-white/20 pl-4 md:ml-5 md:pl-5' : ''}`}>
+                          <li key={f.raw} className={`flex items-start font-semibold leading-none tracking-[-0.045em] text-white ${i > 0 ? 'ml-3.5 border-l border-white/20 pl-3.5 lg:ml-5 lg:pl-5' : ''}`}>
                             <span className="sr-only">{f.raw} de descuento</span>
                             {f.currency && <span aria-hidden className="mr-1 mt-[0.35em] text-[13px] tracking-normal text-white/60">{f.currency}</span>}
-                            <span aria-hidden className="text-[44px] md:text-[56px]">{f.number}</span>
-                            {f.percent && <span aria-hidden className="mt-[0.1em] text-[22px] md:text-[28px]">%</span>}
+                            <span aria-hidden className="text-[44px] lg:text-[56px]">{f.number}</span>
+                            {f.percent && <span aria-hidden className="mt-[0.1em] text-[22px] lg:text-[28px]">%</span>}
                           </li>
                         ))}
                       </ul>
-                      <p aria-hidden className="mt-2 text-[15px] text-white/70">de descuento</p>
+                      <p aria-hidden className="mt-1.5 text-[15px] leading-tight text-white/70">de descuento</p>
                     </>
                   )}
                 </div>
               )}
 
               <div style={{ ['--i' as string]: 3 }} className="promo-rise">
-                <p id={`${id}-text`} className="mt-3 text-[15px] leading-snug text-white/65 md:mt-4">
+                <p id={`${id}-text`} className={`${single ? 'mt-3' : 'mt-2.5'} text-[15px] leading-snug text-white/75 [text-wrap:pretty] md:mt-4`}>
                   {text}
                 </p>
-                {content.conditions.length > 0 && <p className="mt-1.5 text-[13px] leading-snug text-white/45">{content.conditions.join(' · ')}</p>}
+                {content.conditions.length > 0 && <p className="mt-1.5 text-[13px] leading-snug text-white/60">{content.conditions.join(' · ')}</p>}
+                <p className="mt-2.5 text-[15px] font-semibold leading-snug tracking-[-0.016em] text-white">
+                  {promoOn ? '+ envío gratis y 3 cuotas sin interés' : '+ envío gratis a todo el país'}
+                </p>
 
-                <div className="mt-3 md:mt-5">
+                <div className="mt-1.5 md:mt-4">
                   {list && (
                     <div>
                       <label htmlFor={`${id}-email`} className="sr-only">
@@ -370,10 +367,10 @@ export function CouponPopup() {
                   </div>
                 </div>
 
-                <button type="submit" disabled={sending} className="promo-cta mt-5 md:mt-6">
+                <button type="submit" disabled={sending} className="promo-cta mt-[18px] md:mt-6">
                   {sending ? 'Enviando…' : list ? 'Quiero mi descuento' : 'Quiero mi cupón'}
                 </button>
-                <p className="mt-3 text-[12px] leading-snug text-white/45">
+                <p className="mt-3 text-[12px] leading-snug text-white/60">
                   {list ? 'Te escribimos por WhatsApp o email con tu descuento y novedades.' : 'Te escribimos por WhatsApp con el cupón y novedades.'} Podés pedir la baja
                   cuando quieras.{' '}
                   <Link href="/privacidad" onClick={() => setOpen(false)} className="underline">

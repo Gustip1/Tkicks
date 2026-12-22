@@ -5,7 +5,7 @@ interface DolarRateContextType {
   rate: number;
   isLoading: boolean;
   lastUpdate: string | null;
-  /** false hasta que termina la primera consulta: mientras tanto rate vale 1000, no el real */
+  /** false hasta tener una cotización real (del servidor o de la primera consulta): mientras tanto rate vale 1000 */
   ready: boolean;
 }
 
@@ -30,45 +30,27 @@ export function Ars({ children }: { children: ReactNode }) {
   return <span className={ready ? undefined : 'invisible'}>{children}</span>;
 }
 
-export function DolarRateProvider({ children }: { children: ReactNode }) {
-  const [rate, setRate] = useState<number>(1000);
+export function DolarRateProvider({ initial = null, children }: { /** La que leyó el servidor (lib/pageDollarRate.ts) */ initial?: number | null; children: ReactNode }) {
+  const [rate, setRate] = useState<number>(initial ?? 1000);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [lastUpdate, setLastUpdate] = useState<string | null>(null);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(initial !== null);
 
   useEffect(() => {
     const fetchRate = async () => {
       setIsLoading(true);
       try {
-        console.log('[DOLLAR API] Fetching rate from internal API...');
-        
-        // Usar nuestro API interno que tiene fallbacks
-        const res = await fetch('/api/dollar-rate', {
-          method: 'GET',
-          headers: {
-            'Accept': 'application/json',
-          },
-          // Añadir timeout
-          signal: AbortSignal.timeout(10000) // 10 segundos timeout
-        });
-        
-        if (!res.ok) {
-          throw new Error(`HTTP error! status: ${res.status}`);
-        }
-        
+        const res = await fetch('/api/dollar-rate', { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        console.log('[DOLLAR API] Response:', data);
-        
-        if (data?.rate && typeof data.rate === 'number') {
-          setRate(Number(data.rate));
+        // El valor de emergencia no pisa una cotización real que ya se esté mostrando
+        if (typeof data?.rate === 'number' && data.rate > 0 && !(data.source === 'default' && initial !== null)) {
+          setRate(data.rate);
           setLastUpdate(new Date().toLocaleTimeString('es-AR'));
-          console.log('[DOLLAR API] Rate updated:', data.rate, 'from', data.source);
-        } else {
-          console.warn('[DOLLAR API] Invalid response format:', data);
         }
       } catch (error) {
+        // Se mantiene el último valor conocido
         console.error('[DOLLAR API] Error fetching rate:', error);
-        // Mantener el último valor conocido en caso de error
       } finally {
         setIsLoading(false);
         setReady(true);
@@ -84,7 +66,7 @@ export function DolarRateProvider({ children }: { children: ReactNode }) {
     return () => {
       clearInterval(interval);
     };
-  }, []);
+  }, [initial]);
 
   return (
     <DolarRateContext.Provider value={{ rate, isLoading, lastUpdate, ready }}>

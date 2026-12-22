@@ -1,11 +1,20 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { InstallmentsPromoContent, DEFAULT_INSTALLMENTS_PROMO_CONTENT, parseInstallmentsPromo } from '@/lib/homeContent';
 
-const InstallmentsPromoContext = createContext<InstallmentsPromoContent>(DEFAULT_INSTALLMENTS_PROMO_CONTENT);
+interface InstallmentsPromoState extends InstallmentsPromoContent {
+  /**
+   * El navegador ya confirmó el valor. Lo que llega en el HTML puede tener unos
+   * minutos (las páginas se guardan en caché): alcanza para los textos, pero el
+   * popup espera la confirmación para no salir si el dueño lo acaba de apagar.
+   */
+  confirmed: boolean;
+}
 
-/** true cuando el admin activó "3 cuotas sin interés sin recargo" desde /admin/ajustes. */
+const InstallmentsPromoContext = createContext<InstallmentsPromoState>({ ...DEFAULT_INSTALLMENTS_PROMO_CONTENT, confirmed: false });
+
+/** active: true cuando el admin activó "3 cuotas sin interés sin recargo" desde /admin/ajustes. */
 export function useInstallmentsPromo() {
   return useContext(InstallmentsPromoContext);
 }
@@ -16,17 +25,31 @@ export function useInstallmentsPromo() {
 // promo se queda con el valor viejo hasta que recarga a mano.
 const REFRESH_INTERVAL_MS = 60_000;
 
-export function InstallmentsPromoProvider({ children }: { children: ReactNode }) {
-  const [promo, setPromo] = useState<InstallmentsPromoContent>(DEFAULT_INSTALLMENTS_PROMO_CONTENT);
+export function InstallmentsPromoProvider({
+  children,
+  initial = DEFAULT_INSTALLMENTS_PROMO_CONTENT,
+}: {
+  children: ReactNode;
+  /** Lo que leyó el servidor (lib/installmentsPromo.ts): la primera pantalla ya sale bien */
+  initial?: InstallmentsPromoContent;
+}) {
+  const [promo, setPromo] = useState<InstallmentsPromoContent>(initial);
+  const [confirmed, setConfirmed] = useState(false);
 
   const fetchPromo = useCallback(async () => {
     const supabase = createBrowserClient();
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('settings')
       .select('value')
       .eq('key', 'installments_promo')
       .maybeSingle();
-    if (data?.value) setPromo(parseInstallmentsPromo(data.value));
+    if (error) return;
+    if (data?.value) {
+      const next = parseInstallmentsPromo(data.value);
+      // El mismo objeto si nada cambió: se consulta cada minuto y redibujaría toda la grilla
+      setPromo((prev) => (prev.active === next.active && prev.popup === next.popup ? prev : next));
+    }
+    setConfirmed(true);
   }, []);
 
   useEffect(() => {
@@ -47,8 +70,10 @@ export function InstallmentsPromoProvider({ children }: { children: ReactNode })
     };
   }, [fetchPromo]);
 
+  const value = useMemo(() => ({ ...promo, confirmed }), [promo, confirmed]);
+
   return (
-    <InstallmentsPromoContext.Provider value={promo}>
+    <InstallmentsPromoContext.Provider value={value}>
       {children}
     </InstallmentsPromoContext.Provider>
   );

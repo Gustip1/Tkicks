@@ -53,7 +53,7 @@ export const DEFAULT_HOW_TO_BUY_CONTENT: HowToBuyContent = {
   steps: [
     {
       title: 'Elegís tu producto',
-      desc: 'Navegá el catálogo, seleccioná el modelo y la talla que querés.',
+      desc: 'Navegá el catálogo, seleccioná el modelo y el talle que querés.',
       icon: '👟',
     },
     {
@@ -70,6 +70,15 @@ export const DEFAULT_HOW_TO_BUY_CONTENT: HowToBuyContent = {
   whatsappNumber: '5492644802994',
   whatsappMessage: 'Hola, tengo una consulta sobre un producto',
 };
+
+/**
+ * Los textos que se editan en Admin → Portada no saben si la promo está
+ * prendida: «3 cuotas con tarjeta» pasa a «3 cuotas sin interés con tarjeta»
+ * mientras dura, y al revés cuando termina.
+ */
+export function installmentsText(text: string, promoOn: boolean): string {
+  return text.replace(/3 cuotas( sin inter[ée]s)?( con tarjeta)/i, promoOn ? '3 cuotas sin interés$2' : '3 cuotas$2');
+}
 
 export interface PromoBannerContent {
   enabled: boolean;

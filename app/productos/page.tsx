@@ -59,7 +59,7 @@ async function firstPage(category?: string, subs?: StreetWearSubcategory[], bran
   const { data, count, error } = await query.range(0, CATALOG_PAGE_SIZE - 1);
   // Si falla, el navegador lo intenta por su cuenta y muestra el estado de carga
   if (error) return null;
-  return { products: (data ?? []) as unknown as Product[], hasMore: (count ?? 0) > CATALOG_PAGE_SIZE };
+  return { products: (data ?? []) as unknown as Product[], hasMore: (count ?? 0) > CATALOG_PAGE_SIZE, total: count ?? undefined };
 }
 
 export default async function ProductsPage({ searchParams }: { searchParams: { [k: string]: string | string[] | undefined } }) {
@@ -76,7 +76,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { [
 
   return (
     <>
-      <div className="flex justify-center py-2">
+      <div className="flex justify-center py-2 empty:hidden">
         <GiveawayInlinePriceClue clueId="/productos" label="Productos" position={1} digit="6" />
       </div>
       {/* key: cada sección arranca de cero con sus productos */}
@@ -88,6 +88,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { [
         brand={brand}
         initialProducts={first?.products}
         initialHasMore={first?.hasMore}
+        initialTotal={first?.total}
       />
     </>
   );

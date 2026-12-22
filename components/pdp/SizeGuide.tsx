@@ -62,7 +62,7 @@ export function SizeGuide({
         <h2 id={titleId} className="pr-10 text-[22px] sm:text-[26px] font-semibold leading-tight tracking-[-0.015em]">
           Guía de talles
         </h2>
-        <p id={descId} className="mt-1.5 line-clamp-2 text-[15px] leading-snug text-gray-500">
+        <p id={descId} className="mt-1.5 line-clamp-2 text-[15px] leading-snug text-gray-600">
           {productTitle}
         </p>
       </SheetHandleArea>
@@ -76,7 +76,7 @@ export function SizeGuide({
           <table className="border-separate border-spacing-0 text-[15px] tabular-nums md:w-full">
             <caption className="sr-only">Medidas de la prenda por talle, en centímetros</caption>
             <thead>
-              <tr className="text-[13px] text-gray-500">
+              <tr className="text-[13px] text-gray-600">
                 <th scope="col" className="pb-2 pl-2.5 pr-2 text-left align-bottom font-normal">Talle</th>
                 {COLUMNS.map((c) => (
                   <th key={c.n} scope="col" className={cn('pb-2 pl-2 text-right align-bottom font-normal', c.n === 2 && 'pr-2.5')}>
@@ -104,7 +104,7 @@ export function SizeGuide({
               })}
             </tbody>
           </table>
-          <p className="mt-2 pl-2.5 text-[13px] text-gray-500">Medidas en cm</p>
+          <p className="mt-2 pl-2.5 text-[13px] text-gray-600">Medidas en cm</p>
         </div>
 
         <div className="mt-7 [grid-area:help] md:mt-8">
@@ -120,7 +120,7 @@ export function SizeGuide({
             ))}
           </ol>
           <p className="mt-4 text-[15px] leading-[1.4] text-gray-600">{TIP[kind]}</p>
-          <p className="mt-2 text-[13px] leading-[1.4] text-gray-500">
+          <p className="mt-2 text-[13px] leading-[1.4] text-gray-600">
             Son medidas de la prenda, no del cuerpo. Puede haber 1 o 2 cm de diferencia.
           </p>
         </div>

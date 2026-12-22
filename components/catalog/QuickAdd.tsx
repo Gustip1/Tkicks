@@ -1,4 +1,5 @@
 "use client";
+import { sizeName } from '@/lib/utils';
 import { HapticLayer } from '@/components/HapticLayer';
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
@@ -66,7 +67,7 @@ export function QuickAdd({ product, price }: { product: Product; price: number }
             <h2 id={`qa-${product.id}`} className="pr-10 text-[22px] sm:text-[26px] font-semibold leading-tight tracking-[-0.015em]">
               Elegí tu talle
             </h2>
-            <p className="mt-1.5 truncate text-[15px] text-gray-500">{product.title}</p>
+            <p className="mt-1.5 truncate text-[15px] text-gray-600">{product.title}</p>
           </SheetHandleArea>
           <div className="grid grid-cols-4 gap-2 px-6 pb-4 pt-5 sm:px-8 sm:pb-8">
             {variants.map((v) => (
@@ -76,7 +77,7 @@ export function QuickAdd({ product, price }: { product: Product; price: number }
                 onClick={() => add(v.size as string)}
                 className="relative min-h-[48px] rounded-[12px] border border-gray-200 bg-white px-2 text-[15px] text-gray-900 transition-[transform,border-color] duration-150 active:scale-[0.97] hover:border-gray-400"
               >
-                {v.size}
+                {sizeName(v.size ?? '')}
                 <HapticLayer />
               </button>
             ))}

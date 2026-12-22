@@ -3,7 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { Gavel, Clock } from 'lucide-react';
-import { formatARS } from '@/lib/utils';
+import { cn, formatARS, sizeLabel } from '@/lib/utils';
 import type { ActiveAuctionRow } from '@/types/db';
 import { AuctionPolicyTrigger } from '@/components/subastas/AuctionPolicy';
 
@@ -30,51 +30,35 @@ function useCountdown(endAt: string) {
 function AuctionCard({ a }: { a: ActiveAuctionRow }) {
   const cd = useCountdown(a.end_at);
   return (
-    <Link
-      href={`/subastas/${a.id}`}
-      className="group flex flex-col bg-white border border-gray-200 rounded-2xl overflow-hidden hover:border-gray-400 hover:shadow-md transition"
-    >
-      <div className="aspect-[3/4] bg-gray-50 relative overflow-hidden">
+    <Link href={`/subastas/${a.id}`} className="store-card block">
+      <div className="store-media relative aspect-square overflow-hidden">
         {a.product_image ? (
           <Image
             src={a.product_image}
             alt={a.product_title}
             fill
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            sizes="(max-width: 767px) 50vw, (max-width: 1279px) 33vw, 25vw"
             className="object-contain"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-gray-300">
-            <Gavel className="w-12 h-12" />
-          </div>
+          <span className="flex h-full w-full items-center justify-center text-gray-400">
+            <Gavel className="h-10 w-10" strokeWidth={1.4} aria-hidden />
+          </span>
         )}
-        <div className="absolute top-3 left-3 bg-gray-900 text-white text-xs font-black px-2 py-1 rounded-md ">
-          Subasta
-        </div>
       </div>
-      <div className="p-4 flex flex-col gap-2">
-        <h3 className="t-strong text-gray-900 line-clamp-2">{a.product_title}</h3>
-        <p className="text-gray-400 text-xs">Talle: {a.size}</p>
-        <div className="flex items-end justify-between mt-1">
-          <div>
-            <p className="text-xs text-gray-400">Puja actual</p>
-            <p className="text-2xl font-black text-gray-900 leading-tight">{formatARS(Number(a.current_price))}</p>
-          </div>
-          <div className="text-right">
-            <p className="text-xs text-gray-400 flex items-center gap-1 justify-end">
-              <Clock className="w-3 h-3" />Termina
-            </p>
-            <p className={`text-sm font-bold ${cd.ended ? 'text-red-500' : 'text-gray-900'}`}>{cd.label}</p>
-          </div>
-        </div>
-        <p className="text-xs text-gray-400 pt-1 border-t border-gray-200 mt-2">
-          {a.bid_count} {a.bid_count === 1 ? 'puja' : 'pujas'} · Mínimo +{formatARS(Number(a.min_increment))}
+      <div className="pt-3 text-[13px] tracking-[-0.016em]">
+        <h2 className="line-clamp-2 text-[15px] font-semibold leading-snug text-gray-900">{a.product_title}</h2>
+        <p className="mt-1 text-gray-600">{sizeLabel(a.size)}</p>
+        <p className="mt-2 text-gray-600">Puja actual</p>
+        <p className="text-[21px] font-semibold leading-tight tracking-[-0.025em] text-gray-900 tabular-nums">{formatARS(Number(a.current_price))}</p>
+        <p className={cn('mt-1.5 flex items-center gap-1.5 font-semibold tabular-nums', cd.ended ? 'text-red-600' : 'text-gray-900')}>
+          <Clock className="h-3.5 w-3.5" aria-hidden />
+          {cd.ended ? cd.label : `Termina en ${cd.label}`}
         </p>
-        {a.top_bidder_alias && (
-          <p className="text-xs text-gray-900 font-bold truncate">
-            ★ Va ganando {a.top_bidder_alias}
-          </p>
-        )}
+        <p className="mt-1.5 text-gray-600">
+          {a.bid_count === 0 ? 'Todavía sin pujas' : `${a.bid_count} ${a.bid_count === 1 ? 'puja' : 'pujas'}`}
+          {a.top_bidder_alias && `, va ganando ${a.top_bidder_alias}`}
+        </p>
       </div>
     </Link>
   );
@@ -105,42 +89,60 @@ export default function SubastasPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-white">
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8">
-          <h1 className="t-display text-gray-900 flex items-center gap-3">
-            <Gavel className="w-8 h-8 text-gray-900" />
-            Subastas
-          </h1>
-          <p className="text-gray-500 mt-2 text-sm font-bold">
-            Pujá por kicks y streetwear. Precios en pesos argentinos. Pago únicamente por transferencia bancaria.
-          </p>
-        </div>
+    <div className="pb-12 pt-3 md:pt-0">
+      <h1 className="t-display text-gray-900">Subastas</h1>
+      <p className="mt-2 max-w-[44ch] text-[17px] leading-[1.4] tracking-[-0.022em] text-gray-600">
+        Pujás en pesos por sneakers y streetwear. Si ganás, pagás por transferencia.
+      </p>
 
-        {loading && <p className="text-gray-400 font-bold">Cargando subastas…</p>}
-        {err && <p className="text-red-500 font-bold">{err}</p>}
-        {!loading && !err && items.length === 0 && (
-          <div className="border border-gray-200 rounded-xl p-8 text-center bg-gray-50">
-            <p className="text-gray-500 font-bold">No hay subastas activas en este momento.</p>
-            <Link href="/productos" className="link-apple t-body mt-2 inline-block">Ver productos</Link>
+      <div className="mt-6 md:mt-9">
+        {loading ? (
+          <div className="product-grid" aria-busy="true" aria-label="Cargando subastas">
+            {[0, 1].map((i) => (
+              <div key={i}>
+                <div className="skeleton aspect-square rounded-[22px] md:rounded-[28px]" />
+                <div className="skeleton mt-3 h-4 w-4/5 rounded" />
+                <div className="skeleton mt-2 h-6 w-1/2 rounded" />
+              </div>
+            ))}
+          </div>
+        ) : err ? (
+          <div className="rounded-[22px] bg-parchment px-6 py-10 text-center md:rounded-[28px]" role="alert">
+            <p className="t-tagline text-gray-900">No pudimos cargar las subastas</p>
+            <button type="button" onClick={() => window.location.reload()} className="btn-apple mt-5">
+              Probar de nuevo
+            </button>
+          </div>
+        ) : items.length === 0 ? (
+          <div className="rounded-[22px] bg-parchment px-6 py-10 text-center md:rounded-[28px] md:py-16">
+            <Gavel className="mx-auto h-9 w-9 text-gray-900" strokeWidth={1.4} aria-hidden />
+            <p className="mt-4 t-tagline text-gray-900">Ahora no hay subastas activas</p>
+            <p className="mx-auto mt-1.5 max-w-[32ch] text-[15px] leading-[1.43] tracking-[-0.016em] text-gray-600">
+              Cuando abramos una, la vas a ver en esta página.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link href="/ofertas" className="btn-apple">
+                Ver ofertas
+              </Link>
+              <Link href="/productos" className="btn-apple-ghost">
+                Ver catálogo
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="product-grid">
+            {items.map((a) => (
+              <AuctionCard key={a.id} a={a} />
+            ))}
           </div>
         )}
-
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6 items-start">
-          {items.map((a) => <AuctionCard key={a.id} a={a} />)}
-        </div>
-
-        {/* Bases y condiciones */}
-        <div className="mt-12 pt-6 border-t border-gray-200 text-center">
-          <p className="text-xs text-gray-400 font-medium">
-            La participación en las subastas implica un compromiso de compra absoluto.{' '}
-            <AuctionPolicyTrigger
-              className="text-gray-900 hover:text-black font-bold underline underline-offset-2"
-              label="Ver bases y condiciones"
-            />
-          </p>
-        </div>
       </div>
+
+      {/* Bases y condiciones */}
+      <p className="mt-8 text-[14px] leading-[1.43] tracking-[-0.016em] text-gray-600">
+        Participar en una subasta es un compromiso de compra.{' '}
+        <AuctionPolicyTrigger className="hit-44 text-primary underline underline-offset-2" label="Ver bases y condiciones" />
+      </p>
     </div>
   );
 }

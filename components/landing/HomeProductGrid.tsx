@@ -39,7 +39,7 @@ export function HomeProductGrid({
           </Link>
         </div>
 
-        <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-4 md:gap-5">
+        <ul className="product-grid">
           {products.map((p) => (
             <li key={p.id} data-reveal="card">
               <ProductCard product={p} />

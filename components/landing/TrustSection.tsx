@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { CreditCard, ShieldCheck, Store, Truck } from 'lucide-react';
 import { GUARANTEES, Guarantee } from '@/lib/trust';
+import { PromoText } from '@/components/promo/PromoText';
 
 const ICONS: Record<Guarantee['key'], typeof Truck> = {
   original: ShieldCheck,
@@ -31,8 +32,10 @@ export function TrustSection() {
             return (
               <li key={g.key} data-reveal="" className="flex flex-col items-center text-center">
                 <Icon className="h-7 w-7 md:h-8 md:w-8 text-white" strokeWidth={1.5} aria-hidden />
-                <h3 className="mt-3.5 text-[17px] md:text-[19px] font-semibold leading-tight tracking-[-0.02em] text-white">{g.title}</h3>
-                <p className="mt-1.5 max-w-[24ch] t-caption text-[#a1a1a6]">{g.text}</p>
+                <h3 className="mt-3.5 text-[17px] md:text-[19px] font-semibold leading-tight tracking-[-0.02em] text-white">
+                  {g.promo ? <PromoText on={g.promo.title} off={g.title} /> : g.title}
+                </h3>
+                <p className="mt-1.5 max-w-[24ch] t-caption text-[#a1a1a6]">{g.promo ? <PromoText on={g.promo.text} off={g.text} /> : g.text}</p>
               </li>
             );
           })}

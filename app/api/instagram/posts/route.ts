@@ -7,8 +7,8 @@ export const runtime = 'nodejs';
 export const revalidate = 3600;
 
 /**
- * Usado por el componente client-side de la home (fetch desde el browser).
- * La lógica real vive en lib/instagram.ts, compartida con app/nosotros/page.tsx.
+ * Los últimos posts en JSON. La portada y /nosotros ya no la piden: leen lo mismo
+ * en el servidor (lib/instagram.ts).
  */
 export async function GET() {
   const posts = await getInstagramPosts(8);

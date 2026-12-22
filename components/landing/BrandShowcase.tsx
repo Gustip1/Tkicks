@@ -111,7 +111,7 @@ export function BrandShowcase({
             ))}
           </div>
         ) : (
-          <div className="overflow-hidden -mx-[22px] px-[22px] md:-mx-10 md:px-10 py-2" ref={emblaRef}>
+          <div className="overflow-hidden -mx-4 px-4 md:-mx-10 md:px-10 py-2" ref={emblaRef}>
             <div className="-ml-3 md:-ml-5 flex">
               {products.map((p) => (
                 <div

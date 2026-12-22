@@ -27,7 +27,7 @@ function CopyRow({ label, value, copyValue, mono = false }: { label: string; val
   return (
     <div className="flex items-center justify-between gap-3 py-3.5">
       <div className="min-w-0">
-        <p className="text-[13px] text-gray-500">{label}</p>
+        <p className="text-[13px] text-gray-600">{label}</p>
         <p className={`select-all break-all text-[17px] font-semibold text-gray-900 ${mono ? 'font-mono text-[15px]' : ''}`}>{value}</p>
       </div>
       <button
@@ -87,9 +87,9 @@ export function TransferInstructions({
   return (
     <div className="space-y-5 text-left">
       <div className="rounded-2xl bg-[#f5f5f7] p-5">
-        <p className="text-[13px] text-gray-500">Total a transferir</p>
+        <p className="text-[13px] text-gray-600">Total a transferir</p>
         <p className="mt-0.5 text-[32px] font-semibold leading-tight tracking-[-0.02em] text-gray-900 tabular-nums">{amountArs}</p>
-        <p className="text-[14px] text-gray-500 tabular-nums">US$ {totalUsd.toFixed(2)} al dólar oficial de hoy</p>
+        <p className="text-[14px] text-gray-600 tabular-nums">US$ {totalUsd.toFixed(2)} al dólar oficial de hoy</p>
       </div>
 
       <div className="divide-y divide-[#d6d6d6] border-y border-[#d6d6d6]">
@@ -111,7 +111,7 @@ export function TransferInstructions({
         <CopyRow label="Monto en pesos" value={amountArs} copyValue={String(Math.round(totalArs))} />
         {account && (
           <div className="py-3.5">
-            <p className="text-[13px] text-gray-500">Titular de la cuenta</p>
+            <p className="text-[13px] text-gray-600">Titular de la cuenta</p>
             <p className="text-[17px] font-semibold text-gray-900">{account.holder}</p>
           </div>
         )}
@@ -128,14 +128,14 @@ export function TransferInstructions({
           <div className="divide-y divide-[#d6d6d6]">
             {account.aliasUsd && <CopyRow label={`${aliasLabel(account.aliasUsd)} en dólares`} value={account.aliasUsd} />}
             {account.cryptoWallet && <CopyRow label="USDT (red Ethereum, ERC20)" value={account.cryptoWallet} mono />}
-            <p className="py-3 text-[14px] text-gray-500">En dólares o USDT el total es US$ {totalUsd.toFixed(2)}.</p>
+            <p className="py-3 text-[14px] text-gray-600">En dólares o USDT el total es US$ {totalUsd.toFixed(2)}.</p>
           </div>
         </details>
       )}
 
       <div>
         <p className="text-[17px] font-semibold text-gray-900">Mandanos el comprobante</p>
-        <p className="mt-1 text-[14px] text-gray-500">
+        <p className="mt-1 text-[14px] text-gray-600">
           Con el comprobante confirmamos el pago y preparamos tu pedido. Sirve una captura, una foto o el PDF del banco.
         </p>
         {proof === 'done' ? (

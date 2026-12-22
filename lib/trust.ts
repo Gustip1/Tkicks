@@ -12,12 +12,19 @@ export interface Guarantee {
   key: 'original' | 'shipping' | 'payment' | 'showroom';
   title: string;
   text: string;
+  /** Lo que dice mientras está activa la promo de 3 cuotas sin interés */
+  promo?: { title: string; text: string };
 }
 
 export const GUARANTEES: Guarantee[] = [
   { key: 'original', title: '100% original', text: 'Cada producto se entrega con su comprobante de compra.' },
   { key: 'shipping', title: 'Envío gratis', text: 'A todo el país, con seguimiento hasta tu casa.' },
-  { key: 'payment', title: 'Pagá como quieras', text: 'Transferencia, efectivo o tarjeta en hasta 6 cuotas.' },
+  {
+    key: 'payment',
+    title: 'Pagá como quieras',
+    text: 'Transferencia, efectivo o tarjeta en hasta 6 cuotas.',
+    promo: { title: '3 cuotas sin interés', text: 'Con tarjeta de crédito. También transferencia o efectivo.' },
+  },
   { key: 'showroom', title: 'Showroom en San Juan', text: 'Vení a verlo en persona, con cita previa.' },
 ];
 
@@ -26,6 +33,8 @@ export interface FaqItem {
   q: string;
   /** Texto plano: también va a los datos estructurados de Google */
   a: string;
+  /** La respuesta mientras está activa la promo de 3 cuotas sin interés */
+  aPromo?: string;
   link?: { href: string; label: string };
 }
 
@@ -44,7 +53,8 @@ export const FAQ: FaqItem[] = [
   {
     id: 'pagos',
     q: '¿Cómo puedo pagar?',
-    a: 'Por transferencia, con criptomonedas, en efectivo al retirar o con tarjeta de crédito: 1 pago sin recargo, 3 cuotas con 10% o 6 cuotas con 20%, salvo promoción vigente. Los pagos con tarjeta los procesa Payway; Tkicks no guarda los datos de tu tarjeta.',
+    a: 'Por transferencia, con criptomonedas, en efectivo al retirar o con tarjeta de crédito: 1 pago sin recargo, 3 cuotas con 10% o 6 cuotas con 20%. Los pagos con tarjeta los procesa Payway; Tkicks no guarda los datos de tu tarjeta.',
+    aPromo: 'Con tarjeta de crédito en 1 pago o en 3 cuotas sin interés, al mismo precio que en efectivo, o en 6 cuotas con 20% de recargo. También por transferencia, con criptomonedas o en efectivo al retirar. Los pagos con tarjeta los procesa Payway; Tkicks no guarda los datos de tu tarjeta.',
   },
   {
     id: 'dolares',
@@ -73,15 +83,15 @@ export const FAQ: FaqItem[] = [
 /** Las que más pesan justo antes de comprar, para la ficha del producto */
 export const FAQ_PRODUCT_IDS = ['originales', 'envios', 'cambios', 'pagos'];
 
-/** Datos estructurados de preguntas frecuentes (schema.org) */
-export function faqJsonLd(items: FaqItem[] = FAQ) {
+/** Datos estructurados de preguntas frecuentes (schema.org): lo mismo que se lee en pantalla, con o sin promo */
+export function faqJsonLd(promoOn = false, items: FaqItem[] = FAQ) {
   return {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
     mainEntity: items.map((f) => ({
       '@type': 'Question',
       name: f.q,
-      acceptedAnswer: { '@type': 'Answer', text: f.a },
+      acceptedAnswer: { '@type': 'Answer', text: promoOn && f.aPromo ? f.aPromo : f.a },
     })),
   };
 }

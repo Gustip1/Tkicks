@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
 import { FAQ, FaqItem } from '@/lib/trust';
+import { PromoText } from '@/components/promo/PromoText';
 
 /** Lista de preguntas que se abren y cierran. Funciona sin JavaScript (<details>). */
 export function FaqList({ items = FAQ }: { items?: FaqItem[] }) {
@@ -11,12 +12,12 @@ export function FaqList({ items = FAQ }: { items?: FaqItem[] }) {
           <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 py-4 text-[17px] font-semibold leading-snug tracking-[-0.02em] text-gray-900 [&::-webkit-details-marker]:hidden">
             {f.q}
             <ChevronDown
-              className="h-5 w-5 shrink-0 text-gray-500 transition-transform duration-200 ease-apple group-open:rotate-180"
+              className="h-5 w-5 shrink-0 text-gray-600 transition-transform duration-200 ease-apple group-open:rotate-180"
               aria-hidden
             />
           </summary>
           <div className="pb-5 pr-9 t-body text-gray-600">
-            <p>{f.a}</p>
+            <p>{f.aPromo ? <PromoText on={f.aPromo} off={f.a} /> : f.a}</p>
             {f.link && (
               <Link href={f.link.href} className="link-apple mt-2 inline-flex">
                 {f.link.label}

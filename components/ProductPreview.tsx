@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import { useProductNav, samePath } from '@/store/productNav';
 import { canViewTransition, dismissProductPreview, runViewTransition } from '@/lib/productPreview';
 import { cn } from '@/lib/utils';
+import { paymentCard } from '@/components/pdp/PaymentCards';
 
 /** Si la ficha no llega en este tiempo, se vuelve a la grilla (el hilo de carga sigue) */
 const GIVE_UP_MS = 12000;
@@ -84,10 +85,10 @@ export function ProductPreview() {
       aria-busy="true"
     >
       <span className="sr-only">Abriendo {pending.title}</span>
-      {frame.strip > 0 && <div className="bg-parchment" style={{ height: frame.strip }} aria-hidden />}
-      <div className="px-2 py-3 md:px-8 md:py-8 lg:px-12 max-w-[1600px] mx-auto" aria-hidden>
+      {frame.strip > 0 && <div className="bg-[#1d1d1f]" style={{ height: frame.strip }} aria-hidden />}
+      <div className="px-4 py-3 md:px-8 md:py-8 lg:px-12 max-w-[1600px] mx-auto" aria-hidden>
         <div className="max-w-7xl mx-auto">
-          <div className="mb-4 md:mb-6 flex items-center gap-1.5 md:gap-2 text-xs md:text-sm text-gray-400 font-bold">
+          <div className="mb-4 md:mb-6 flex items-center gap-1.5 md:gap-2 text-xs md:text-sm text-gray-600 font-bold">
             <span>Inicio</span>
             <span>/</span>
             <span className="capitalize">{pending.category}</span>
@@ -96,10 +97,8 @@ export function ProductPreview() {
           </div>
 
           <div className="grid grid-cols-1 gap-3 md:gap-8 lg:gap-16 md:grid-cols-2">
-            {/* En pantallas grandes la foto de la ficha queda 36px más abajo que el título:
-                su columna es `sticky top-20` dentro de un contenedor que empieza 44px antes */}
-            <div className="md:pt-9">
-              <div className="preview-frame relative rounded-2xl overflow-hidden bg-gray-100 mx-2 md:mx-0">
+            <div>
+              <div className="preview-frame relative rounded-2xl overflow-hidden bg-gray-100">
                 <div className="relative aspect-[4/5] w-full overflow-hidden bg-parchment">
                   {pending.image && (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -134,7 +133,7 @@ export function ProductPreview() {
                 <p
                   className={cn(
                     't-caption',
-                    pending.eyebrowTone === 'muted' && 'text-gray-500 capitalize',
+                    pending.eyebrowTone === 'muted' && 'text-gray-600 capitalize',
                     pending.eyebrowTone === 'new' && 'font-semibold text-[#b64400]',
                     pending.eyebrowTone === 'sale' && 'font-semibold text-red-600',
                   )}
@@ -149,19 +148,20 @@ export function ProductPreview() {
                 <div className="preview-bone h-4 w-4/5 rounded-md" />
               </div>
 
-              <div className="space-y-4 pb-4 md:pb-6">
-                <div className="flex items-baseline gap-2.5 flex-wrap">
-                  <span className="t-lead text-gray-900">
+              <div className="space-y-4 pb-5 md:pb-6">
+                <div className="flex flex-wrap items-baseline gap-x-2.5">
+                  <span className="text-[28px] font-semibold leading-[1.14] tracking-[-0.022em] text-gray-900 tabular-nums md:text-[34px]">
                     ${pending.price.toFixed(2)}
-                    <span className="t-body text-gray-500 ml-1">USD</span>
+                    <span className="ml-1 text-[17px] font-normal tracking-[-0.022em] text-gray-600">USD</span>
                   </span>
                   {onSale && (
-                    <span className="t-body text-gray-400 line-through">${pending.listPrice!.toFixed(2)}</span>
+                    <span className="t-body text-gray-600 line-through tabular-nums">${pending.listPrice!.toFixed(2)}</span>
                   )}
                 </div>
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-                  <div className="preview-bone h-[124px] rounded-lg" />
-                  <div className="preview-bone h-[124px] rounded-lg" />
+                <div className={paymentCard.grid}>
+                  <div className={cn('preview-bone', paymentCard.wide)} />
+                  <div className={cn('preview-bone', paymentCard.small)} />
+                  <div className={cn('preview-bone', paymentCard.small)} />
                 </div>
               </div>
 

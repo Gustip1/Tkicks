@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { Product } from '@/types/db';
 import { ProductCard } from '@/components/catalog/ProductCard';
-import { ArrowRight } from 'lucide-react';
 
 /**
  * "También te puede gustar" al pie de la ficha.
@@ -60,38 +59,23 @@ export function RelatedProducts({
   if (items.length === 0) return null;
 
   return (
-    <section className="mt-10 md:mt-16 border-t border-gray-200 pt-8 md:pt-12" aria-labelledby="related-title">
-      <div className="flex items-end justify-between gap-4 mb-5 md:mb-8">
-        <div>
-          <p className="text-xs text-gray-400 font-bold mb-1.5">
-            Seguí mirando
-          </p>
-          <h2 id="related-title" className="t-section text-gray-900">
-            También te puede gustar
-          </h2>
-        </div>
-        <Link
-          href={`/productos?${category}`}
-          className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-pricing text-white text-xs font-normal hover:bg-pricing-hover transition-colors shrink-0"
-        >
-          Ver todo <ArrowRight className="w-3.5 h-3.5" />
+    <section className="mt-10 border-t border-[#d6d6d6] pt-8 md:mt-16 md:pt-12" aria-labelledby="related-title">
+      <div className="mb-5 flex items-baseline justify-between gap-4 md:mb-8">
+        <h2 id="related-title" className="t-section text-gray-900">
+          También te puede gustar
+        </h2>
+        <Link prefetch={false} href={`/productos?${category}`} className="link-apple shrink-0">
+          Ver todo
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8 md:gap-x-6 md:gap-y-10">
+      <div className="product-grid">
         {items.map((p) => (
           <div key={p.id} data-reveal="card">
             <ProductCard product={p} />
           </div>
         ))}
       </div>
-
-      <Link
-        href={`/productos?${category}`}
-        className="sm:hidden mt-6 flex items-center justify-center gap-2 w-full py-3 rounded-full bg-gray-900 text-white text-sm font-black "
-      >
-        Ver todo <ArrowRight className="w-4 h-4" />
-      </Link>
     </section>
   );
 }

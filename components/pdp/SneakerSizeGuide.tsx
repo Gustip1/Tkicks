@@ -41,7 +41,7 @@ export function SneakerSizeGuide({
         <h2 id={titleId} className="pr-10 text-[22px] sm:text-[26px] font-semibold leading-tight tracking-[-0.015em]">
           Guía de talles
         </h2>
-        <p id={descId} className="mt-1.5 line-clamp-2 text-[15px] leading-snug text-gray-500">
+        <p id={descId} className="mt-1.5 line-clamp-2 text-[15px] leading-snug text-gray-600">
           {productTitle}
         </p>
       </SheetHandleArea>
@@ -56,7 +56,7 @@ export function SneakerSizeGuide({
           <table className="w-full border-separate border-spacing-0 text-[15px] tabular-nums">
             <caption className="sr-only">Equivalencia de talles: US, argentino, europeo y centímetros</caption>
             <thead>
-              <tr className="text-[13px] text-gray-500">
+              <tr className="text-[13px] text-gray-600">
                 <th scope="col" className="pb-2 pl-2.5 pr-1 text-left align-bottom font-normal">US</th>
                 <th scope="col" className="pb-2 px-1 text-right align-bottom font-normal">ARG</th>
                 <th scope="col" className="pb-2 px-1 text-right align-bottom font-normal">EU</th>
@@ -72,7 +72,7 @@ export function SneakerSizeGuide({
                   <tr
                     key={r.us}
                     aria-current={on ? 'true' : undefined}
-                    className={cn(on && 'bg-[#f5f5f7]', inStock ? 'font-semibold text-gray-900' : 'font-normal text-gray-500')}
+                    className={cn(on && 'bg-[#f5f5f7]', inStock ? 'font-semibold text-gray-900' : 'font-normal text-gray-600')}
                   >
                     {/* El US va con punto, como figura en la caja (9.5) */}
                     <th scope="row" className={cn('whitespace-nowrap rounded-l-[10px] py-2.5 pl-2.5 pr-1 text-left', inStock ? 'font-semibold' : 'font-normal')}>
@@ -92,7 +92,7 @@ export function SneakerSizeGuide({
               })}
             </tbody>
           </table>
-          <p className="mt-2 pl-2.5 text-[13px] leading-[1.4] text-gray-500">
+          <p className="mt-2 pl-2.5 text-[13px] leading-[1.4] text-gray-600">
             En negrita, los talles que hay en stock. CM es el número de la etiqueta de la zapatilla
             {hasFoot && '; Pie, el largo del pie en cm'}.
           </p>
@@ -114,7 +114,7 @@ export function SneakerSizeGuide({
               Nike.
             </li>
           </ol>
-          <p className="mt-4 text-[13px] leading-[1.4] text-gray-500">
+          <p className="mt-4 text-[13px] leading-[1.4] text-gray-600">
             Equivalencias de la tabla de talles de Nike. El talle argentino es el que usan las tiendas Nike del país.
           </p>
         </div>

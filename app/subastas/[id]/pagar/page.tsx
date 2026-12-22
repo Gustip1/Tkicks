@@ -59,7 +59,7 @@ export default function PagarSubastaPage({ params }: { params: { id: string } })
     return () => { cancel = true; };
   }, [params.id]);
 
-  if (loading) return <div className="min-h-screen bg-white p-8 text-gray-400 font-bold">Cargando…</div>;
+  if (loading) return <div className="min-h-screen bg-white p-8 text-gray-600 font-bold">Cargando…</div>;
 
   if (!user) {
     return (
@@ -146,7 +146,7 @@ export default function PagarSubastaPage({ params }: { params: { id: string } })
             <Check className="w-8 h-8 text-white" />
           </div>
           <h1 className="t-display text-gray-900">¡Comprobante recibido!</h1>
-          <p className="text-gray-500 text-sm">
+          <p className="text-gray-600 text-sm">
             Orden <span className="text-gray-900 font-bold">{orderNumber}</span>. Te contactaremos cuando lo validemos.
           </p>
           <button onClick={() => router.push('/')} className="bg-gray-900 text-white font-black px-5 py-3 rounded-lg hover:bg-black transition-colors">
@@ -163,16 +163,16 @@ export default function PagarSubastaPage({ params }: { params: { id: string } })
         <h1 className="t-display text-gray-900">Pago de subasta</h1>
 
         <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-2 shadow-sm">
-          <p className="text-sm text-gray-500 font-bold">Producto</p>
+          <p className="text-sm text-gray-600 font-bold">Producto</p>
           <p className="font-bold text-gray-900">{auction.product.title} · Talle {auction.variant.size}</p>
-          <p className="text-sm text-gray-500 font-bold mt-3">Total a transferir</p>
+          <p className="text-sm text-gray-600 font-bold mt-3">Total a transferir</p>
           <p className="text-3xl font-black text-gray-900">{formatARS(Number(auction.current_price))}</p>
         </div>
 
         {!orderId && (
           <>
             <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3 shadow-sm">
-              <p className="text-sm font-bold text-gray-500">Entrega</p>
+              <p className="text-sm font-bold text-gray-600">Entrega</p>
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -194,7 +194,7 @@ export default function PagarSubastaPage({ params }: { params: { id: string } })
             </div>
 
             <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3 shadow-sm">
-              <p className="text-sm font-bold text-gray-500">Tus datos</p>
+              <p className="text-sm font-bold text-gray-600">Tus datos</p>
               <div className="grid grid-cols-2 gap-3">
                 <input className={inputCls} placeholder="Nombre *" value={contact.firstName} onChange={(e) => setContact({ ...contact, firstName: e.target.value })} />
                 <input className={inputCls} placeholder="Apellido" value={contact.lastName} onChange={(e) => setContact({ ...contact, lastName: e.target.value })} />
@@ -206,7 +206,7 @@ export default function PagarSubastaPage({ params }: { params: { id: string } })
 
             {fulfillment === 'shipping' && (
               <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3 shadow-sm">
-                <p className="text-sm font-bold text-gray-500">Dirección</p>
+                <p className="text-sm font-bold text-gray-600">Dirección</p>
                 <div className="grid grid-cols-3 gap-3">
                   <input className={`${inputCls} col-span-2`} placeholder="Calle *" value={address.street} onChange={(e) => setAddress({ ...address, street: e.target.value })} />
                   <input className={inputCls} placeholder="Nº" value={address.number} onChange={(e) => setAddress({ ...address, number: e.target.value })} />
@@ -238,7 +238,7 @@ export default function PagarSubastaPage({ params }: { params: { id: string } })
         {orderId && !proofDone && (
           <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-4 shadow-sm">
             <div>
-              <p className="text-sm font-bold text-gray-500">Datos para transferir</p>
+              <p className="text-sm font-bold text-gray-600">Datos para transferir</p>
               {account ? (
                 <>
                   <p className="text-sm text-gray-700 mt-2">{aliasLabel(account.aliasArs)}: <span className="font-bold text-gray-900 break-all select-all">{account.aliasArs}</span></p>
@@ -253,11 +253,11 @@ export default function PagarSubastaPage({ params }: { params: { id: string } })
                 </p>
               )}
               <p className="text-sm text-gray-700">Total: <span className="font-bold text-gray-900">{formatARS(Number(auction.current_price))}</span></p>
-              <p className="text-xs text-gray-400 mt-2">Orden: {orderNumber}</p>
+              <p className="text-xs text-gray-600 mt-2">Orden: {orderNumber}</p>
             </div>
 
             <div className="border-t border-gray-200 pt-4 space-y-3">
-              <p className="text-sm font-bold text-gray-500">Subí el comprobante</p>
+              <p className="text-sm font-bold text-gray-600">Subí el comprobante</p>
               <input
                 type="file"
                 accept="image/*,application/pdf"

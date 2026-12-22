@@ -2,17 +2,18 @@
 import { useDolarRate } from '@/components/DolarRateProvider';
 
 export function DolarWidget() {
-  const { rate, isLoading, lastUpdate } = useDolarRate();
+  const { rate, isLoading, lastUpdate, ready } = useDolarRate();
 
-  if (!rate || rate <= 0) return null;
+  // Hasta tener la cotización real vale 1000: no se muestra
+  if (!ready || !rate || rate <= 0) return null;
 
   return (
-    <div className="t-fine text-gray-600 flex items-center gap-1 whitespace-nowrap">
+    <div className="t-fine text-white/70 flex items-center gap-1 whitespace-nowrap">
       <span>Dólar oficial</span>
-      <span className={`font-semibold text-gray-900 tabular-nums ${isLoading ? 'animate-pulse' : ''}`}>
+      <span className={`font-semibold text-white tabular-nums ${isLoading ? 'animate-pulse' : ''}`}>
         ${rate.toFixed(2)}
       </span>
-      {lastUpdate && !isLoading && <span className="text-gray-500 hidden xl:inline">· {lastUpdate}</span>}
+      {lastUpdate && !isLoading && <span className="hidden 2xl:inline">· {lastUpdate}</span>}
     </div>
   );
 }

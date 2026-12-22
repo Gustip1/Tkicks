@@ -133,7 +133,7 @@ describe('descuentos destacados y espera', () => {
   });
 });
 
-import { calmCase, popupImage } from '@/lib/couponPopup';
+import { calmCase } from '@/lib/couponPopup';
 
 describe('textos del popup', () => {
   it('lo escrito todo en mayúsculas se muestra como oración', () => {
@@ -148,20 +148,5 @@ describe('textos del popup', () => {
     expect(calmCase('Hasta US$ 15 en el BLACK FRIDAY')).toBe('Hasta US$ 15 en el BLACK FRIDAY');
     expect(calmCase('10% OFF')).toBe('10% OFF');
     expect(calmCase('')).toBe('');
-  });
-});
-
-describe('foto del popup', () => {
-  const url = (n: string) => `https://x.supabase.co/storage/v1/object/public/product-images/cat-${n}.webp`;
-
-  it('usa la portada de zapatillas; si no hay, la primera cargada', () => {
-    expect(popupImage([{ sub: 'remeras', url: url('a') }, { sub: 'sneakers', url: url('b') }])).toBe(url('b'));
-    expect(popupImage([{ sub: 'remeras' }, { sub: 'hoodies', url: url('c') }])).toBe(url('c'));
-  });
-
-  it('sin portadas cargadas no hay foto', () => {
-    expect(popupImage(undefined)).toBeNull();
-    expect(popupImage([])).toBeNull();
-    expect(popupImage([{ sub: 'sneakers', url: 'javascript:alert(1)' }, { sub: 'remeras', url: '' }, null])).toBeNull();
   });
 });

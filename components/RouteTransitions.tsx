@@ -1,6 +1,6 @@
 "use client";
 import { usePathname } from 'next/navigation';
-import { ReactNode, useRef } from 'react';
+import { ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { useProductNav, samePath } from '@/store/productNav';
 
 /**
@@ -38,6 +38,22 @@ export function RouteTransitions({ children }: { children: ReactNode }) {
       enter: navigated.current && !(pending && samePath(pending.href, pathname)),
     };
   }
+
+  // Next vuelve arriba solo si el comienzo de la página nueva no está a la vista.
+  // Con la anterior apenas bajada (menos que la barra y la franja) la nueva
+  // aparecía corrida esos píxeles, con la franja tapada. Al volver atrás no se toca.
+  const poppedAt = useRef(0);
+  useEffect(() => {
+    const onPop = () => {
+      poppedAt.current = Date.now();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  useLayoutEffect(() => {
+    if (!navigated.current || inAdmin || window.location.hash || Date.now() - poppedAt.current < 3000) return;
+    if (window.scrollY > 0 && window.scrollY < 200) window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [pathname, inAdmin]);
 
   return (
     <div key={inAdmin ? 'admin' : pathname} className={!inAdmin && decided.current.enter ? 'page-enter' : undefined}>

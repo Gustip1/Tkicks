@@ -3,8 +3,9 @@ import { HapticLayer } from '@/components/HapticLayer';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Product, ProductVariant } from '@/types/db';
-import { formatARS, cn } from '@/lib/utils';
+import { formatARS, cn, sizeName } from '@/lib/utils';
 import { Ars } from '@/components/DolarRateProvider';
+import { useInstallmentsPromo } from '@/components/InstallmentsPromoProvider';
 import { useCartStore } from '@/store/cart';
 import { useUIStore } from '@/store/ui';
 import { trackEvent } from '@/lib/analytics/track';
@@ -35,6 +36,7 @@ export function BuyBar({
   const [askSize, setAskSize] = useState(false);
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useUIStore((s) => s.openCart);
+  const { active: promoOn } = useInstallmentsPromo();
 
   const availableVariants = useMemo(
     () => variants.filter((v) => (v.stock ?? 0) > 0),
@@ -107,7 +109,7 @@ export function BuyBar({
   return createPortal(
     <div
       className={cn(
-        'fixed inset-x-0 bottom-0 z-40 bg-parchment/80 backdrop-blur-xl backdrop-saturate-150 border-t border-black/[0.06] px-4 md:px-8 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:py-3 transition-transform duration-500 ease-apple',
+        'fixed inset-x-0 bottom-0 z-40 material-buybar border-t border-black/[0.08] px-4 md:px-8 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:py-3 transition-transform duration-500 ease-apple',
         hidden && 'translate-y-full'
       )}
     >
@@ -121,7 +123,7 @@ export function BuyBar({
               !askSize && !size && 'hidden'
             )}
           >
-            <span className="shrink-0 text-xs font-black text-gray-500">
+            <span className="shrink-0 text-xs font-black text-gray-600">
               Talle
             </span>
             {availableVariants.map((v) => (
@@ -135,7 +137,7 @@ export function BuyBar({
                     : 'border-gray-200 bg-white text-gray-900 font-normal'
                 )}
               >
-                {v.size}
+                {sizeName(v.size)}
               </button>
             ))}
           </div>
@@ -151,10 +153,18 @@ export function BuyBar({
             {/* USD principal y pesos debajo, igual que en la ficha y en las tarjetas */}
             <p className="text-lg font-semibold text-gray-900 leading-tight truncate tabular-nums">
               ${priceUsd.toFixed(2)}
-              <span className="ml-1 text-xs font-normal text-gray-500">USD</span>
+              <span className="ml-1 text-xs font-normal text-gray-600">USD</span>
             </p>
-            <p className="text-xs font-normal text-gray-500 leading-tight truncate tabular-nums">
-              <Ars>{formatARS(priceArs)}</Ars> por transferencia o efectivo
+            <p className="mt-0.5 truncate text-[13px] leading-tight tracking-[-0.01em] text-gray-600 tabular-nums">
+              {promoOn ? (
+                <>
+                  <Ars>3 × {formatARS(priceArs / 3)}</Ars> sin interés
+                </>
+              ) : (
+                <>
+                  <Ars>{formatARS(priceArs)}</Ars> por transferencia
+                </>
+              )}
             </p>
           </div>
 
@@ -172,7 +182,7 @@ export function BuyBar({
                       : 'border-gray-200 bg-white text-gray-900 font-normal hover:border-gray-400'
                   )}
                 >
-                  {v.size}
+                  {sizeName(v.size)}
                 </button>
               ))}
             </div>

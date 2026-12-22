@@ -20,9 +20,9 @@ export type CategoryTileConfig = { sub: string; label?: string; url?: string };
 
 type Tile = (typeof CATEGORY_TILES)[number];
 
-/** Orden en el celular: arriba lo que más se busca; abajo a la derecha el
- *  nombre más corto, que es la esquina donde flota el botón de WhatsApp */
-const MOBILE_ORDER: Tile['sub'][] = ['sneakers', 'remeras', 'pantalones', 'hoodies'];
+/** Orden en el celular: arriba lo que más se busca. Hoodies va arriba y no pegado
+ *  al banner de campaña de abajo (components/promo/Campaign.tsx), que usa la misma foto */
+const MOBILE_ORDER: Tile['sub'][] = ['sneakers', 'hoodies', 'pantalones', 'remeras'];
 
 /**
  * Server component: recibe las imágenes ya resueltas por app/page.tsx
@@ -91,7 +91,8 @@ export function CategoryShowcase({ images }: { images: Record<string, string> })
   // que deslizar para ver las categorías, y quedaba tosca.
   return (
     <section
-      className="bleed tile tile-parchment max-sm:!pt-6 max-sm:!pb-7 sm:!pt-8 md:!pt-14"
+      // Abajo solo la separación de la grilla: sigue el banner de campaña sobre la misma franja
+      className="bleed tile tile-parchment !pb-2.5 md:!pb-5 max-sm:!pt-6 sm:!pt-8 md:!pt-14"
       aria-labelledby="categories-title"
     >
       <div className="tile-inner">

@@ -5,80 +5,49 @@ import { usePathname } from 'next/navigation';
 import { Sheet } from '@/components/ui/Sheet';
 import { useInstallmentsPromo } from '@/components/InstallmentsPromoProvider';
 import { useAccountNotice } from '@/components/announcement/AccountNoticeProvider';
-import { createBrowserClient } from '@/lib/supabase/client';
-import { popupImage } from '@/lib/couponPopup';
+import { CampaignArt } from '@/components/promo/CampaignArt';
+import { useCampaignArt } from '@/components/promo/useCampaignArt';
 import { QUIET } from '@/components/promo/CouponPopup';
+import { trackEvent } from '@/lib/analytics/track';
 import logo from '@/public/logo-white.png';
 
 /**
- * Popup de la promo de 3 cuotas sin interés. Aparece al entrar mientras la
- * promo esté activa y el popup prendido (los dos interruptores están en
- * /admin/ajustes: la promo puede seguir sin anunciarse). Si el aviso de
- * cuenta está en pantalla espera su turno, y no interrumpe en el panel ni en
- * el checkout.
+ * Popup de la promo: 3 cuotas sin interés y envío gratis. Aparece al entrar
+ * mientras la promo esté activa y el popup prendido (los dos interruptores
+ * están en /admin/ajustes: la promo puede seguir sin anunciarse). Si el aviso
+ * de cuenta está en pantalla espera su turno, y no interrumpe en el panel ni
+ * en el checkout.
  *
- * Mismo lenguaje que el popup de cupón (dic 2026): tarjeta negra centrada
- * también en el celular, una foto real de la tienda, el logo y el dato como
- * titular tipográfico grande. Sin recuadros, íconos ni colores de oferta.
+ * Es un afiche (dic 2026): el 3 gigante metido en la foto, por detrás de la
+ * zapatilla, y abajo, con la misma letra, el envío gratis. Las dos cosas pesan
+ * lo mismo: antes el envío gratis no se nombraba. Se lee de corrido "3 cuotas
+ * sin interés + envío gratis". Sin recuadros, íconos ni colores de oferta.
  */
-
-/** Cuánto se espera la foto antes de abrir sin ella */
-const PHOTO_WAIT_MS = 1500;
 
 export function PromoModal() {
   const id = useId();
   const pathname = usePathname();
-  const { active, popup } = useInstallmentsPromo();
+  const { active, popup, confirmed } = useInstallmentsPromo();
   const { open: noticeOpen } = useAccountNotice();
   const [open, setOpen] = useState(false);
-  const [photo, setPhoto] = useState<string | null>(null);
-  /** undefined = todavía buscando la foto; null = sin foto */
-  const [ready, setReady] = useState<string | null | undefined>(undefined);
   const shown = useRef(false);
 
   const quiet = QUIET.some((p) => pathname.startsWith(p));
-  const wanted = active && popup;
-
-  // La foto (la portada de zapatillas de Admin → Portada) se baja antes de
-  // abrir: si no llega a tiempo, el popup sale sin foto y no cambia después
-  useEffect(() => {
-    if (!wanted || ready !== undefined) return;
-    let cancelled = false;
-    const done = (url: string | null) => {
-      if (!cancelled) setReady((current) => (current === undefined ? url : current));
-    };
-    const timer = setTimeout(() => done(null), PHOTO_WAIT_MS);
-    createBrowserClient()
-      .from('settings')
-      .select('value')
-      .eq('key', 'homepage_categories')
-      .maybeSingle()
-      .then(({ data }) => {
-        const url = popupImage(data?.value);
-        if (!url) return done(null);
-        const img = new Image();
-        img.onload = () => done(url);
-        img.onerror = () => done(null);
-        img.src = url;
-      }, () => done(null));
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [wanted, ready]);
+  const wanted = active && popup && confirmed;
+  const artReady = useCampaignArt(wanted);
 
   // Una vez por entrada a la web
   useEffect(() => {
-    if (!wanted || ready === undefined || noticeOpen || quiet || shown.current) return;
+    if (!wanted || !artReady || noticeOpen || quiet || shown.current) return;
     shown.current = true;
-    setPhoto(ready);
     setOpen(true);
-  }, [wanted, ready, noticeOpen, quiet]);
+    trackEvent('promo_popup_shown', 'promo', {});
+  }, [wanted, artReady, noticeOpen, quiet]);
 
   // Si el dueño apaga la promo o el popup con la web abierta, se va
   useEffect(() => {
-    if (!wanted) setOpen(false);
-  }, [wanted]);
+    if (!active || !popup) setOpen(false);
+  }, [active, popup]);
 
   const dismiss = () => setOpen(false);
 
@@ -91,47 +60,48 @@ export function PromoModal() {
       tone="dark"
       placement="center"
       flushBottom
-      className={photo ? 'max-w-[400px] sm:max-w-[420px] md:max-w-[860px]' : 'max-w-[400px] sm:max-w-[440px]'}
+      className="max-w-[400px] sm:max-w-[420px] md:max-w-[880px]"
       // En el celular la X queda sobre la foto; en escritorio, sobre el panel negro
-      closeClassName={photo ? 'bg-black/45 text-white backdrop-blur-md md:bg-white/10 md:text-white/70 md:backdrop-blur-none' : undefined}
+      closeClassName="bg-black/45 text-white backdrop-blur-md md:bg-white/10 md:text-white/70 md:backdrop-blur-none"
     >
-      <div className={photo ? 'md:grid md:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)]' : undefined}>
-        {photo && (
-          <div className="promo-photo-frame relative overflow-hidden bg-[#0b0b0c] md:min-h-[480px]" aria-hidden>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={photo}
-              alt=""
-              // Un poco más ancha que el marco: las portadas subidas traen un filo blanco en los bordes
-              className="promo-photo absolute inset-y-0 left-[-2%] h-full w-[104%] max-w-none object-cover object-[center_46%]"
-            />
-          </div>
-        )}
+      <div className="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <h2 id={`${id}-title`} className="sr-only">
+          3 cuotas sin interés y envío gratis
+        </h2>
 
-        <div className="flex min-w-0 flex-col justify-center px-6 pb-6 pt-6 sm:px-8 sm:pb-8 sm:pt-8 md:px-11 md:py-11">
+        <CampaignArt figure="3" className="promo-art--poster">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logo.src} alt="Tkicks" width={logo.width} height={logo.height} className="promo-rise h-[26px] w-auto self-start md:h-[30px]" style={{ ['--i' as string]: 0 }} />
+          <img src={logo.src} alt="Tkicks" width={logo.width} height={logo.height} className="absolute left-5 top-4 h-[24px] w-auto md:hidden" />
+          {/* En el celular el renglón va sobre la foto, abajo del 3; en escritorio, entero en el panel */}
+          <p aria-hidden style={{ ['--i' as string]: 2 }} className="promo-rise promo-line absolute inset-x-6 bottom-3 md:hidden">
+            cuotas sin interés
+          </p>
+        </CampaignArt>
 
-          {/* El dato es el titular: el 3 en grande y, al lado, qué significa */}
-          <h2 id={`${id}-title`} style={{ ['--i' as string]: 1 }} className="promo-rise mt-6 flex items-end gap-3 pr-8 text-white md:mt-8">
-            <span className="sr-only">3 cuotas sin interés</span>
-            <span aria-hidden className="text-[104px] font-semibold leading-[0.8] tracking-[-0.055em] tabular-nums md:text-[136px]">
-              3
-            </span>
-            <span aria-hidden className="pb-[0.2em] text-[24px] font-semibold leading-[1.08] tracking-[-0.02em] md:text-[30px]">
-              cuotas
+        <div className="flex min-w-0 flex-col px-6 pb-6 pt-3 md:px-10 md:pb-10 md:pt-9">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={logo.src} alt="" width={logo.width} height={logo.height} className="hidden h-[32px] w-auto self-start md:block" />
+          <p aria-hidden style={{ ['--i' as string]: 3 }} className="promo-rise promo-line md:mt-auto">
+            <span className="hidden md:inline">
+              3 cuotas
               <br />
               sin interés
+              <br />
             </span>
-          </h2>
-
-          <div style={{ ['--i' as string]: 2 }} className="promo-rise">
-            <p id={`${id}-text`} className="mt-5 max-w-[34ch] text-[16px] leading-snug text-white/70 md:mt-6 md:text-[17px]">
-              Con tarjeta de crédito pagás lo mismo que en efectivo o por transferencia.
+            + envío gratis
+          </p>
+          <div style={{ ['--i' as string]: 4 }} className="promo-rise">
+            <p id={`${id}-text`} className="mt-2.5 text-[15px] leading-[1.38] text-white/75 [text-wrap:pretty] md:mt-4 md:text-[17px]">
+              Con tarjeta de crédito, al mismo precio que en efectivo. Enviamos a todo el país.
             </p>
-            <p className="mt-1.5 text-[13px] leading-snug text-white/45">Lo elegís al pagar, en el checkout.</p>
-
-            <Link href="/productos" onClick={dismiss} className="promo-cta mt-6 md:mt-8">
+            <Link
+              href="/productos"
+              onClick={() => {
+                trackEvent('promo_popup_click', 'promo', {});
+                dismiss();
+              }}
+              className="promo-cta mt-5 md:mt-7"
+            >
               Ver productos
             </Link>
           </div>

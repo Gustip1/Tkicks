@@ -157,7 +157,7 @@ export function ImageCarousel({
   return (
     <div className="space-y-2 md:space-y-4">
       {/* Main image carousel */}
-      <div className="pdp-hero-frame relative group rounded-2xl overflow-hidden bg-gray-100 mx-2 md:mx-0">
+      <div className="pdp-hero-frame relative group rounded-2xl overflow-hidden bg-gray-100">
         {badge && <div className="pointer-events-none absolute left-3 top-3 z-10">{badge}</div>}
         {action && <div className="absolute right-3 top-3 z-10">{action}</div>}
         <div className="overflow-hidden" ref={ref} aria-roledescription="carousel">
@@ -208,14 +208,14 @@ export function ImageCarousel({
           <>
             <button
               onClick={scrollPrev}
-              className="absolute left-2 md:left-4 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-8 h-8 md:w-12 md:h-12 rounded-full bg-[rgba(210,210,215,0.64)] text-black/60 backdrop-blur-xl transition-[transform,background-color] duration-200 hover:bg-[rgba(223,223,227,0.8)] active:scale-95"
+              className="hit-44 absolute left-2 md:left-4 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-8 h-8 md:w-12 md:h-12 rounded-full bg-[rgba(210,210,215,0.64)] text-black/60 backdrop-blur-xl transition-[transform,background-color] duration-200 hover:bg-[rgba(223,223,227,0.8)] active:scale-95"
               aria-label="Imagen anterior"
             >
               <ChevronLeft className="h-4 w-4 md:h-6 md:w-6 text-gray-900" strokeWidth={2.5} />
             </button>
             <button
               onClick={scrollNext}
-              className="absolute right-2 md:right-4 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-8 h-8 md:w-12 md:h-12 rounded-full bg-[rgba(210,210,215,0.64)] text-black/60 backdrop-blur-xl transition-[transform,background-color] duration-200 hover:bg-[rgba(223,223,227,0.8)] active:scale-95"
+              className="hit-44 absolute right-2 md:right-4 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-8 h-8 md:w-12 md:h-12 rounded-full bg-[rgba(210,210,215,0.64)] text-black/60 backdrop-blur-xl transition-[transform,background-color] duration-200 hover:bg-[rgba(223,223,227,0.8)] active:scale-95"
               aria-label="Siguiente imagen"
             >
               <ChevronRight className="h-4 w-4 md:h-6 md:w-6 text-gray-900" strokeWidth={2.5} />
@@ -253,7 +253,8 @@ export function ImageCarousel({
               aria-label={`Ir a la imagen ${idx + 1}`}
               onClick={() => api?.scrollTo(idx)}
               className={cn(
-                'h-1.5 rounded-full transition-[width,background-color] duration-300 ease-[var(--ease-out)]',
+                // La zona de toque crece hacia arriba y abajo: a los costados están los otros puntos
+                "relative h-1.5 rounded-full transition-[width,background-color] duration-300 ease-[var(--ease-out)] before:absolute before:-inset-x-[3px] before:-inset-y-[19px] before:content-['']",
                 selectedIndex === idx ? 'w-5 bg-gray-900' : 'w-1.5 bg-gray-300 hover:bg-gray-400'
               )}
             />
@@ -263,7 +264,7 @@ export function ImageCarousel({
 
       {/* Thumbnail navigation - oculto en móvil, visible en tablet+ */}
       {images.length > 1 && (
-        <div className="hidden md:flex gap-2 md:gap-3 overflow-x-auto pb-2 scrollbar-hide px-2 md:px-0">
+        <div className="hidden md:flex gap-2 md:gap-3 overflow-x-auto pb-2 scrollbar-hide">
           {images.map((img, idx) => (
             <button
               key={idx}

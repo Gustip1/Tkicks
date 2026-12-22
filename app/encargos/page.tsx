@@ -1,10 +1,11 @@
 "use client";
 import { useState, useRef } from "react";
 import Link from "next/link";
-import { Banknote, AlertCircle, Landmark, CreditCard, Bitcoin } from 'lucide-react';
+import { Banknote, AlertCircle, Landmark, CreditCard, Bitcoin, ChevronDown, Plus } from 'lucide-react';
 import { GiveawayInlinePriceClue } from '@/components/giveaway/GiveawayClue';
 import { saveLead, waLink } from '@/lib/contact';
 import { trackEvent } from '@/lib/analytics/track';
+import { cn } from '@/lib/utils';
 
 /* ─── tipos ─── */
 interface Producto {
@@ -37,7 +38,7 @@ const TALLES: Record<string, string[]> = {
   Otro: ["Consultar"],
 };
 
-const PASOS = ["Productos", "Datos personales", "Pago"] as const;
+const PASOS = ["Producto", "Tus datos", "Pago"] as const;
 
 /* ─── helpers ─── */
 function productoVacio(): Producto {
@@ -88,8 +89,8 @@ export default function EncargosPage() {
   const validarProductos = (): boolean => {
     const errs: string[] = [];
     productos.forEach((p, i) => {
-      if (!p.nombre.trim()) errs.push(`Producto ${i + 1}: nombre es obligatorio`);
-      if (!p.talle) errs.push(`Producto ${i + 1}: seleccioná un talle`);
+      if (!p.nombre.trim()) errs.push(productos.length > 1 ? `Producto ${i + 1}: escribí qué buscás` : "Escribí qué producto buscás");
+      if (!p.talle) errs.push(productos.length > 1 ? `Producto ${i + 1}: elegí el talle` : "Elegí el talle");
     });
     setErrores(errs);
     return errs.length === 0;
@@ -97,16 +98,16 @@ export default function EncargosPage() {
 
   const validarDatos = (): boolean => {
     const errs: string[] = [];
-    if (!datos.nombreCompleto.trim()) errs.push("El nombre completo es obligatorio");
-    if (!datos.telefono.trim()) errs.push("El teléfono es obligatorio");
-    if (!datos.ciudad.trim()) errs.push("La ciudad es obligatoria");
+    if (!datos.nombreCompleto.trim()) errs.push("Escribí tu nombre y apellido");
+    if (!datos.telefono.trim()) errs.push("Dejanos un teléfono para contactarte");
+    if (!datos.ciudad.trim()) errs.push("Decinos en qué ciudad estás");
     setErrores(errs);
     return errs.length === 0;
   };
 
   const validarPago = (): boolean => {
     const errs: string[] = [];
-    if (!metodoPago) errs.push("Seleccioná un método de pago");
+    if (!metodoPago) errs.push("Elegí cómo preferís pagar la seña");
     setErrores(errs);
     return errs.length === 0;
   };
@@ -122,11 +123,13 @@ export default function EncargosPage() {
     }
     setErrores([]);
     setPaso((p) => p + 1);
+    window.scrollTo({ top: 0 });
   };
 
   const anterior = () => {
     setErrores([]);
     setPaso((p) => Math.max(0, p - 1));
+    window.scrollTo({ top: 0 });
   };
 
   /* ─── WhatsApp ─── */
@@ -175,350 +178,348 @@ export default function EncargosPage() {
     window.open(waLink(msg), "_blank");
   };
 
-  /* ─── inputs reutilizables ─── */
-  const inputCls =
-    "w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 placeholder-gray-400 focus:border-gray-900 focus:outline-none transition";
-  const selectCls =
-    "w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 focus:border-gray-900 focus:outline-none transition appearance-none";
-  const labelCls = "block text-xs font-medium text-gray-500 mb-1.5";
-
   /* ─────────────── render ─────────────── */
   return (
-    <div className="mx-auto max-w-2xl space-y-6 pb-32">
-      {/* header */}
-      <div>
-        <div className="flex items-center gap-3">
-          <h1 className="t-display text-gray-900">Encargos personalizados</h1>
-          <GiveawayInlinePriceClue clueId="/encargos" label="Encargos" position={3} digit="7" />
-        </div>
-        <p className="mt-1 text-sm text-gray-500">
-          Completá los datos de tu pedido y te contactaremos por WhatsApp.
+    <div className="mx-auto max-w-2xl pb-14 pt-3 md:pt-0">
+      <div className="flex items-center gap-3">
+        <h1 className="t-display text-gray-900">Encargos</h1>
+        <GiveawayInlinePriceClue clueId="/encargos" label="Encargos" position={3} digit="7" />
+      </div>
+      <p className="mt-2 text-[17px] leading-[1.4] tracking-[-0.022em] text-gray-600">
+        Contanos qué buscás y te contactamos por WhatsApp.
+      </p>
+
+      {/* Pasos, como en el checkout. A los que ya pasaste se puede volver. */}
+      <ol className="mt-5 grid grid-cols-3 gap-2" aria-label="Pasos">
+        {PASOS.map((label, i) => (
+          <li key={label} aria-current={i === paso ? "step" : undefined}>
+            <button
+              type="button"
+              disabled={i >= paso}
+              onClick={() => {
+                setErrores([]);
+                setPaso(i);
+              }}
+              className="block min-h-[44px] w-full text-left"
+            >
+              <span aria-hidden className={cn("block h-1 rounded-full transition-colors duration-300", i <= paso ? "bg-[#1d1d1f]" : "bg-[#d2d2d7]")} />
+              <span className={cn("mt-2 block text-[14px] tracking-[-0.016em]", i === paso ? "font-semibold text-gray-900" : "text-gray-600")}>
+                {i + 1}. {label}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      {/* La seña, antes de cargar nada */}
+      <div className="mt-4 rounded-[20px] bg-parchment px-4 py-4">
+        <p className="text-[15px] font-semibold tracking-[-0.016em] text-gray-900">Se confirma con una seña del 75%</p>
+        <p className="mt-1 text-[14px] leading-[1.43] tracking-[-0.016em] text-gray-600">
+          Pedimos el producto cuando abonás el 75% del precio. Una vez confirmado,{" "}
+          <span className="font-semibold text-gray-900">el encargo no se puede cancelar ni reembolsar</span>, y no tiene cambio.{" "}
+          <Link href="/terminos#encargos" className="text-primary underline">
+            Ver condiciones
+          </Link>
         </p>
       </div>
 
-      {/* aviso 100 % */}
-      <div className="flex items-start gap-3 rounded-lg border border-gray-300 bg-gray-50 p-4">
-        <Banknote className="mt-0.5 h-5 w-5 shrink-0 text-gray-900" aria-hidden />
-        <div>
-          <p className="text-sm font-semibold text-gray-900">Importante: Pago del encargo</p>
-          <p className="text-sm text-gray-600">
-            Para realizar tu encargo, se debe abonar el{" "}
-            <span className="font-bold text-gray-900">75% del precio del producto</span> como seña antes de
-            realizar el pedido.
-          </p>
-          <p className="mt-2 text-sm text-gray-600">
-            <span className="font-bold text-gray-900">Los encargos no se pueden cancelar ni reembolsar</span> una vez
-            confirmados, y no tienen cambio.{" "}
-            <Link href="/terminos#encargos" className="text-primary underline">
-              Ver condiciones
-            </Link>
-          </p>
-        </div>
-      </div>
-
-      {/* stepper tabs */}
-      <div className="grid grid-cols-3 gap-2">
-        {PASOS.map((label, i) => (
-          <button
-            key={label}
-            onClick={() => {
-              if (i < paso) {
-                setErrores([]);
-                setPaso(i);
-              }
-            }}
-            className={`rounded-lg py-2.5 text-sm font-semibold transition ${
-              i === paso
-                ? "bg-gray-900 text-white"
-                : i < paso
-                ? "bg-gray-200 text-gray-900 cursor-pointer hover:bg-gray-300"
-                : "bg-gray-100 text-gray-400 cursor-default"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* errores */}
-      {errores.length > 0 && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 space-y-1">
-          {errores.map((e, i) => (
-            <p key={i} className="flex items-center gap-1.5 text-xs text-red-600">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden /> {e}
-            </p>
-          ))}
-        </div>
-      )}
-
       {/* ─── PASO 0: Productos ─── */}
       {paso === 0 && (
-        <div className="space-y-6">
+        <div className="mt-7 space-y-8">
           {productos.map((prod, idx) => (
-            <div key={idx} className="rounded-xl border border-gray-200 bg-white p-5 space-y-4 shadow-sm">
-              <div className="flex items-center justify-between">
-                <h3 className="t-tagline text-gray-900">Producto a encargar</h3>
+            <section key={idx} aria-labelledby={`producto-${idx}`} className={cn(idx > 0 && "border-t border-[#d6d6d6] pt-7")}>
+              <div className="flex min-h-[28px] items-center justify-between">
+                <h2 id={`producto-${idx}`} className="t-tagline text-gray-900">
+                  {productos.length > 1 ? `Producto ${idx + 1}` : "¿Qué buscás?"}
+                </h2>
                 {productos.length > 1 && (
-                  <button
-                    onClick={() => removeProducto(idx)}
-                    className="text-xs text-red-400 hover:text-red-300 transition"
-                  >
-                    Eliminar
+                  <button type="button" onClick={() => removeProducto(idx)} className="-my-2 min-h-[44px] px-1 text-[15px] text-primary active:opacity-60">
+                    Quitar
                   </button>
                 )}
               </div>
 
-              {/* nombre */}
-              <input
-                type="text"
-                placeholder="Nombre del producto*"
-                value={prod.nombre}
-                onChange={(e) => updateProducto(idx, "nombre", e.target.value)}
-                className={inputCls}
-              />
+              <div className="mt-3 grid grid-cols-2 items-start gap-x-3 gap-y-4">
+                <label className="col-span-2 block">
+                  <span className="field-label">Producto</span>
+                  <input
+                    type="text"
+                    placeholder="Marca y modelo"
+                    value={prod.nombre}
+                    aria-invalid={errores.length > 0 && !prod.nombre.trim()}
+                    onChange={(e) => updateProducto(idx, "nombre", e.target.value)}
+                    className="field"
+                  />
+                </label>
 
-              {/* categoria + talle */}
-              <div className="grid grid-cols-2 gap-3">
-                <select
-                  value={prod.categoria}
-                  onChange={(e) => updateProducto(idx, "categoria", e.target.value)}
-                  className={selectCls}
-                >
-                  {CATEGORIAS.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                <label className="block">
+                  <span className="field-label">Categoría</span>
+                  <SelectBox value={prod.categoria} onChange={(v) => updateProducto(idx, "categoria", v)}>
+                    {CATEGORIAS.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </SelectBox>
+                </label>
+                <label className="block">
+                  <span className="field-label">Talle</span>
+                  <SelectBox value={prod.talle} invalid={errores.length > 0 && !prod.talle} onChange={(v) => updateProducto(idx, "talle", v)}>
+                    <option value="">Elegí</option>
+                    {(TALLES[prod.categoria] || []).map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </SelectBox>
+                </label>
 
-                <select
-                  value={prod.talle}
-                  onChange={(e) => updateProducto(idx, "talle", e.target.value)}
-                  className={selectCls}
-                >
-                  <option value="">Seleccionar talle*</option>
-                  {(TALLES[prod.categoria] || []).map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* color */}
-              <input
-                type="text"
-                placeholder="Color (opcional)"
-                value={prod.color}
-                onChange={(e) => updateProducto(idx, "color", e.target.value)}
-                className={inputCls}
-              />
-
-              {/* link */}
-              <input
-                type="url"
-                placeholder="Link (opcional)"
-                value={prod.link}
-                onChange={(e) => updateProducto(idx, "link", e.target.value)}
-                className={inputCls}
-              />
-
-              {/* detalles */}
-              <textarea
-                placeholder="Detalles adicionales (opcional)"
-                rows={3}
-                value={prod.detalles}
-                onChange={(e) => updateProducto(idx, "detalles", e.target.value)}
-                className={inputCls}
-              />
-
-              {/* fotos */}
-              <div>
-                <p className="text-xs text-gray-500 mb-2">Fotos del producto (máximo 3)</p>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => fileRefs.current[idx]?.click()}
-                    className="rounded-full bg-pricing px-4 py-2 text-xs font-normal text-white hover:bg-pricing-hover transition"
-                  >
-                    Seleccionar archivos
-                  </button>
-                  <span className="text-xs text-gray-400">
-                    {prod.fotos.length > 0
-                      ? prod.fotos.map((f) => f.name).join(", ")
-                      : "ningún archivo seleccionado"}
+                <label className="col-span-2 block">
+                  <span className="field-label">
+                    Color <Opcional />
+                  </span>
+                  <input type="text" value={prod.color} onChange={(e) => updateProducto(idx, "color", e.target.value)} className="field" />
+                </label>
+                <label className="col-span-2 block">
+                  <span className="field-label">
+                    Link de referencia <Opcional />
                   </span>
                   <input
-                    ref={(el) => { fileRefs.current[idx] = el; }}
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => handleFiles(idx, e.target.files)}
+                    type="url"
+                    inputMode="url"
+                    placeholder="https://"
+                    value={prod.link}
+                    onChange={(e) => updateProducto(idx, "link", e.target.value)}
+                    className="field"
                   />
+                </label>
+                <label className="col-span-2 block">
+                  <span className="field-label">
+                    Detalles <Opcional />
+                  </span>
+                  <textarea rows={3} value={prod.detalles} onChange={(e) => updateProducto(idx, "detalles", e.target.value)} className="field resize-none" />
+                </label>
+
+                <div className="col-span-2">
+                  <p className="field-label">
+                    Fotos, hasta 3 <Opcional />
+                  </p>
+                  <div className="flex items-center gap-3.5">
+                    <button type="button" onClick={() => fileRefs.current[idx]?.click()} className="btn-apple-ghost shrink-0">
+                      Elegir fotos
+                    </button>
+                    <span className="min-w-0 text-[14px] leading-[1.4] tracking-[-0.016em] text-gray-600">
+                      {prod.fotos.length > 0
+                        ? `${prod.fotos.length === 1 ? "1 foto elegida" : `${prod.fotos.length} fotos elegidas`}. Mandalas en el chat de WhatsApp.`
+                        : "Después las mandás en el chat de WhatsApp."}
+                    </span>
+                    <input
+                      ref={(el) => {
+                        fileRefs.current[idx] = el;
+                      }}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => handleFiles(idx, e.target.files)}
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
+            </section>
           ))}
 
-          <button
-            onClick={addProducto}
-            className="w-full rounded-lg border border-dashed border-gray-300 py-3 text-sm font-medium text-gray-400 hover:border-gray-500 hover:text-gray-700 transition"
-          >
-            + Agregar otro producto
+          <button type="button" onClick={addProducto} className="inline-flex min-h-[44px] items-center gap-1.5 text-[17px] tracking-[-0.022em] text-primary active:opacity-60">
+            <Plus className="h-4 w-4" aria-hidden />
+            Agregar otro producto
           </button>
         </div>
       )}
 
-      {/* ─── PASO 1: Datos personales ─── */}
+      {/* ─── PASO 1: Datos ─── */}
       {paso === 1 && (
-        <div className="rounded-xl border border-gray-200 bg-white p-5 space-y-4 shadow-sm">
-          <h3 className="t-tagline text-gray-900">Datos personales</h3>
-
-          <div>
-            <label className={labelCls}>Nombre completo *</label>
-            <input
-              type="text"
-              placeholder="Tu nombre y apellido"
-              value={datos.nombreCompleto}
-              onChange={(e) => setDatos({ ...datos, nombreCompleto: e.target.value })}
-              className={inputCls}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls}>Teléfono *</label>
+        <section className="mt-7" aria-labelledby="datos-title">
+          <h2 id="datos-title" className="t-tagline text-gray-900">
+            Tus datos
+          </h2>
+          <div className="mt-3 grid grid-cols-2 items-start gap-x-3 gap-y-4">
+            <label className="col-span-2 block">
+              <span className="field-label">Nombre y apellido</span>
+              <input
+                type="text"
+                autoComplete="name"
+                value={datos.nombreCompleto}
+                aria-invalid={errores.length > 0 && !datos.nombreCompleto.trim()}
+                onChange={(e) => setDatos({ ...datos, nombreCompleto: e.target.value })}
+                className="field"
+              />
+            </label>
+            <label className="block">
+              <span className="field-label">Teléfono</span>
               <input
                 type="tel"
-                placeholder="+54 9 264..."
+                inputMode="tel"
+                autoComplete="tel"
                 value={datos.telefono}
+                aria-invalid={errores.length > 0 && !datos.telefono.trim()}
                 onChange={(e) => setDatos({ ...datos, telefono: e.target.value })}
-                className={inputCls}
+                className="field"
               />
-            </div>
-            <div>
-              <label className={labelCls}>Email (opcional)</label>
+            </label>
+            <label className="block">
+              <span className="field-label">Ciudad</span>
+              <input
+                type="text"
+                autoComplete="address-level2"
+                value={datos.ciudad}
+                aria-invalid={errores.length > 0 && !datos.ciudad.trim()}
+                onChange={(e) => setDatos({ ...datos, ciudad: e.target.value })}
+                className="field"
+              />
+            </label>
+            <label className="col-span-2 block">
+              <span className="field-label">
+                Email <Opcional />
+              </span>
               <input
                 type="email"
-                placeholder="tu@email.com"
+                inputMode="email"
+                autoComplete="email"
                 value={datos.email}
                 onChange={(e) => setDatos({ ...datos, email: e.target.value })}
-                className={inputCls}
+                className="field"
               />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls}>Ciudad *</label>
+            </label>
+            <label className="col-span-2 block">
+              <span className="field-label">
+                Dirección <Opcional />
+              </span>
               <input
                 type="text"
-                placeholder="San Juan, CABA, etc."
-                value={datos.ciudad}
-                onChange={(e) => setDatos({ ...datos, ciudad: e.target.value })}
-                className={inputCls}
-              />
-            </div>
-            <div>
-              <label className={labelCls}>Dirección (opcional)</label>
-              <input
-                type="text"
-                placeholder="Calle y número"
+                autoComplete="street-address"
                 value={datos.direccion}
                 onChange={(e) => setDatos({ ...datos, direccion: e.target.value })}
-                className={inputCls}
+                className="field"
               />
-            </div>
+            </label>
+            <label className="col-span-2 block">
+              <span className="field-label">
+                Algo que quieras aclarar <Opcional />
+              </span>
+              <textarea rows={3} value={datos.notas} onChange={(e) => setDatos({ ...datos, notas: e.target.value })} className="field resize-none" />
+            </label>
           </div>
-
-          <div>
-            <label className={labelCls}>Notas adicionales (opcional)</label>
-            <textarea
-              rows={3}
-              placeholder="Algo que quieras aclarar..."
-              value={datos.notas}
-              onChange={(e) => setDatos({ ...datos, notas: e.target.value })}
-              className={inputCls}
-            />
-          </div>
-        </div>
+        </section>
       )}
 
       {/* ─── PASO 2: Pago ─── */}
       {paso === 2 && (
-        <div className="rounded-xl border border-gray-200 bg-white p-5 space-y-5 shadow-sm">
-          <h3 className="t-tagline text-gray-900">Método de pago</h3>
-          <p className="text-xs text-gray-500">
-            Seleccioná cómo preferís abonar el 75% del encargo (seña).
-          </p>
-
-          <div className="grid grid-cols-2 gap-3">
+        <section className="mt-7" aria-labelledby="pago-title">
+          <h2 id="pago-title" className="t-tagline text-gray-900">
+            ¿Cómo preferís pagar la seña?
+          </h2>
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
             {(
               [
-                { value: "transferencia", label: "Transferencia", Icon: Landmark, desc: "CBU / Alias" },
+                { value: "transferencia", label: "Transferencia", Icon: Landmark, desc: "CBU o alias" },
                 { value: "efectivo", label: "Efectivo", Icon: Banknote, desc: "Pago en mano" },
-                { value: "tarjeta", label: "Tarjeta", Icon: CreditCard, desc: "Crédito / Débito" },
-                { value: "cripto", label: "Cripto", Icon: Bitcoin, desc: "USDT, BTC, etc." },
+                { value: "tarjeta", label: "Tarjeta", Icon: CreditCard, desc: "Crédito o débito" },
+                { value: "cripto", label: "Cripto", Icon: Bitcoin, desc: "USDT, BTC y otras" },
               ] as const
             ).map((m) => (
               <button
                 key={m.value}
+                type="button"
+                aria-pressed={metodoPago === m.value}
                 onClick={() => setMetodoPago(m.value)}
-                className={`flex flex-col items-center gap-1 rounded-lg border p-4 transition ${
-                  metodoPago === m.value
-                    ? "border-transparent bg-white ring-2 ring-primary-hover"
-                    : "border-gray-200 bg-white hover:border-gray-400"
-                }`}
+                className={cn(
+                  "flex min-h-[112px] flex-col justify-between rounded-[18px] p-4 text-left transition-[transform,box-shadow] duration-150 active:scale-[0.985]",
+                  metodoPago === m.value ? "shadow-[inset_0_0_0_2px_#0071e3]" : "shadow-[inset_0_0_0_1px_#c7c7cc]"
+                )}
               >
-                <m.Icon className="h-6 w-6 text-gray-900" aria-hidden />
-                <span className="text-sm font-semibold text-gray-900">{m.label}</span>
-                <span className="text-xs text-gray-500">{m.desc}</span>
+                <m.Icon className="h-6 w-6 text-gray-900" strokeWidth={1.6} aria-hidden />
+                <span>
+                  <span className="block text-[16px] font-semibold leading-tight tracking-[-0.022em] text-gray-900">{m.label}</span>
+                  <span className="mt-0.5 block text-[14px] leading-tight tracking-[-0.016em] text-gray-600">{m.desc}</span>
+                </span>
               </button>
             ))}
           </div>
 
-          {/* resumen */}
-          <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 space-y-2">
-            <h4 className="text-xs font-semibold text-gray-700">Resumen del encargo</h4>
-            {productos.map((p, i) => (
-              <div key={i} className="flex justify-between text-xs text-gray-500">
-                <span>
-                  {p.nombre || `Producto ${i + 1}`} — {p.categoria} — Talle {p.talle || "?"}
-                </span>
-              </div>
-            ))}
-            <div className="border-t border-gray-200 pt-2 text-xs text-gray-500">
-              <span>Envío a: {datos.ciudad || "—"}</span>
-            </div>
-            {metodoPago && (
-              <div className="text-xs text-gray-500">
-                Pago: {metodoLabel[metodoPago]}
-              </div>
-            )}
+          <div className="mt-6 rounded-[20px] bg-parchment p-5">
+            <h3 className="text-[17px] font-semibold tracking-[-0.022em] text-gray-900">Tu encargo</h3>
+            <ul className="mt-2.5 divide-y divide-[#d6d6d6] text-[15px] tracking-[-0.016em]">
+              {productos.map((p, i) => (
+                <li key={i} className="py-2.5 first:pt-0">
+                  <span className="block font-semibold text-gray-900">{p.nombre || `Producto ${i + 1}`}</span>
+                  <span className="mt-0.5 block text-[14px] text-gray-600">
+                    {p.categoria}, talle {p.talle ? p.talle.replace("Único", "único") : "a definir"}
+                  </span>
+                </li>
+              ))}
+              {datos.ciudad && (
+                <li className="flex justify-between gap-4 pt-2.5">
+                  <span className="text-gray-600">Envío a</span>
+                  <span className="text-right text-gray-900">{datos.ciudad}</span>
+                </li>
+              )}
+            </ul>
           </div>
+        </section>
+      )}
+
+      {errores.length > 0 && (
+        <div role="alert" className="mt-6 flex items-start gap-2.5 rounded-[16px] bg-red-50 px-4 py-3.5">
+          <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-red-600" aria-hidden />
+          <ul className="space-y-0.5 text-[15px] leading-[1.4] tracking-[-0.016em] text-red-700">
+            {errores.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
         </div>
       )}
 
       {/* ─── Navegación ─── */}
-      <div className="flex gap-3">
+      <div className="mt-6 space-y-1">
+        <button type="button" onClick={siguiente} className="btn-apple min-h-[52px] w-full">
+          {paso === 2 ? "Enviar por WhatsApp" : "Continuar"}
+        </button>
         {paso > 0 && (
-          <button
-            onClick={anterior}
-            className="flex-1 rounded-xl border border-gray-300 py-3.5 text-sm font-semibold text-gray-900 hover:bg-gray-100 transition"
-          >
-            Anterior
+          <button type="button" onClick={anterior} className="min-h-[48px] w-full text-[17px] tracking-[-0.022em] text-primary active:opacity-60">
+            Volver
           </button>
         )}
-        <button
-          onClick={siguiente}
-          className="flex-1 rounded-full bg-pricing py-3.5 text-sm font-normal text-white hover:bg-pricing-hover transition"
-        >
-          {paso === 2 ? "Enviar pedido por WhatsApp" : "Siguiente"}
-        </button>
       </div>
     </div>
   );
 }
 
+function Opcional() {
+  return <span className="font-normal text-gray-600">(opcional)</span>;
+}
 
+function SelectBox({
+  value,
+  onChange,
+  invalid = false,
+  children,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  invalid?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <span className="relative block">
+      <select
+        value={value}
+        aria-invalid={invalid}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn("field appearance-none truncate !pr-10", !value && "!text-[#6e6e73]")}
+      >
+        {children}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-600" aria-hidden />
+    </span>
+  );
+}

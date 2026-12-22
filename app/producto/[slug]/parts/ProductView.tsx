@@ -2,25 +2,25 @@
 import { useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { Product, ProductVariant } from '@/types/db';
-import { formatCurrency, cn } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { AddToCart } from './AddToCart';
 import { MakeOffer } from './MakeOffer';
 import { BuyBar } from './BuyBar';
 import { RelatedProducts } from './RelatedProducts';
 import { ImageCarousel } from '@/components/pdp/ImageCarousel';
+import { PaymentCards } from '@/components/pdp/PaymentCards';
 import { FavoriteButton } from '@/components/catalog/FavoriteButton';
 import { Reviews, type Review } from '@/components/landing/Reviews';
 import { FaqList } from '@/components/landing/Faq';
 import { RecentlyViewed } from '@/components/landing/RecentlyViewed';
 import { FAQ, FAQ_PRODUCT_IDS } from '@/lib/trust';
 import { useRecentStore } from '@/store/recent';
-import { Ars, useDolarRate } from '@/components/DolarRateProvider';
+import { useDolarRate } from '@/components/DolarRateProvider';
 import { useInstallmentsPromo } from '@/components/InstallmentsPromoProvider';
 import { useComingSoon } from '@/components/ComingSoonProvider';
 import { GiveawayInlinePriceClue, getProductClueInfo } from '@/components/giveaway/GiveawayClue';
-import { Eye, Shield, ShieldCheck, Truck, Banknote, CreditCard } from 'lucide-react';
+import { Eye, ShieldCheck, Truck, CreditCard, Store } from 'lucide-react';
 import type { ProductViews } from '@/lib/productViews';
-import { getCardPriceMultiplier } from '@/lib/promo';
 import { extractFromDescription, garmentKind, parseSizeFit, parseSizeGuide } from '@/lib/sizeGuide';
 import { trackPixelOnly } from '@/lib/analytics/track';
 import { useProductNav, samePath } from '@/store/productNav';
@@ -80,6 +80,7 @@ export function ProductView({
   const hasSale    = product.sale_price != null && Number(product.sale_price) > 0;
   const activePrice = hasSale ? Number(product.sale_price) : Number(product.price);
   const priceInArs = activePrice * dolarOficial;
+  const discountPct = hasSale ? Math.round((1 - activePrice / Number(product.price)) * 100) : 0;
   const productClueInfo = getProductClueInfo(product.slug, product.category);
   const isComingSoon = comingSoonFlag;
 
@@ -101,12 +102,12 @@ export function ProductView({
   }, [kind, product.size_guide, product.description, variants]);
 
   return (
-    <div className={cn('max-w-7xl mx-auto bg-white min-h-screen overflow-x-hidden pb-24', !fromPreview && 'animate-fadeIn')}>
+    <div className={cn('max-w-7xl mx-auto bg-white min-h-screen pb-24', !fromPreview && 'animate-fadeIn')}>
       {/* Breadcrumb */}
-      <nav className="mb-4 md:mb-6 flex items-center gap-1.5 md:gap-2 text-xs md:text-sm text-gray-400 font-bold" aria-label="Ruta de navegación">
-        <Link href="/" className="hover:text-gray-900 transition-colors">Inicio</Link>
+      <nav className="mb-4 md:mb-6 flex items-center gap-1.5 md:gap-2 text-xs md:text-sm text-gray-600 font-bold" aria-label="Ruta de navegación">
+        <Link href="/" className="hit-44 hover:text-gray-900 transition-colors">Inicio</Link>
         <span aria-hidden="true">/</span>
-        <Link href={`/productos?${product.category}`} className="hover:text-gray-900 transition-colors capitalize">
+        <Link href={`/productos?${product.category}`} className="hit-44 hover:text-gray-900 transition-colors capitalize">
           {product.category}
         </Link>
         <span aria-hidden="true">/</span>
@@ -142,7 +143,7 @@ export function ProductView({
             ) : product.is_new ? (
               <p className="t-caption font-semibold text-[#b64400]">Nuevo</p>
             ) : (
-              <p className="t-caption text-gray-500 capitalize">{product.category}</p>
+              <p className="t-caption text-gray-600 capitalize">{product.category}</p>
             )}
             <h1 className="t-display mt-1.5">{product.title}</h1>
           </div>
@@ -164,119 +165,44 @@ export function ProductView({
             </p>
           )}
 
-          {/* Price */}
-          {(() => {
-            const cardPriceArs = activePrice * getCardPriceMultiplier(promoOn) * dolarOficial;
-            const installment = cardPriceArs / 3;
-            const discountPct = hasSale
-              ? Math.round((1 - activePrice / Number(product.price)) * 100)
-              : 0;
-
-            return (
-              <div className="space-y-4 pb-4 md:pb-6 border-b border-gray-200">
-                {/* Precio principal (USD) */}
-                <div>
-                  <div className="flex items-baseline gap-2.5 flex-wrap">
-                    <span className="t-lead text-gray-900">
-                      ${activePrice.toFixed(2)}
-                      <span className="t-body text-gray-500 ml-1">USD</span>
-                    </span>
-                    {hasSale && (
-                      <span className="t-body text-gray-400 line-through">
-                        ${Number(product.price).toFixed(2)}
-                      </span>
-                    )}
-                    {hasSale && discountPct > 0 && (
-                      <span className="t-caption font-semibold text-red-600">
-                        -{discountPct}%
-                      </span>
-                    )}
-                    {productClueInfo && (
-                      <GiveawayInlinePriceClue
-                        clueId={`producto:${product.slug}`}
-                        label={`Producto: ${product.title}`}
-                        position={productClueInfo.position}
-                        digit={productClueInfo.digit}
-                      />
-                    )}
-                  </div>
-                  {hasSale && (
-                    <p className="mt-1.5 t-caption text-red-600">
-                      Ahorrás ${(Number(product.price) - activePrice).toFixed(0)} USD.
-                    </p>
-                  )}
-                </div>
-
-                {/* Métodos de pago — precios en ARS.
-                    Van una debajo de otra hasta que la columna de info es
-                    ancha de verdad: en tablet, con la ficha ya en dos
-                    columnas, dos tarjetas lado a lado dejaban ~180px cada una
-                    y el importe se cortaba a la mitad. */}
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-                  {/* Transferencia / Efectivo */}
-                  <div className="relative rounded-lg bg-gray-100 p-5">
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gray-900 shrink-0">
-                        <Banknote className="w-4 h-4 text-white" />
-                      </div>
-                      <p className="text-xs font-normal text-gray-600 leading-tight">
-                        Transferencia<br className="hidden sm:block" /> / Efectivo
-                      </p>
-                    </div>
-                    <p className="text-2xl md:text-[28px] font-semibold text-gray-900 tracking-tight break-words">
-                      <Ars>{formatCurrency(priceInArs)}</Ars>
-                    </p>
-                    <p className="mt-1 text-xs text-gray-900 font-semibold">
-                      Mejor precio
-                    </p>
-                  </div>
-
-                  {/* Tarjeta — 3 cuotas */}
-                  <div className={cn(
-                    'relative rounded-lg border p-5',
-                    promoOn ? 'border-red-200 bg-red-50' : 'border-gray-200 bg-white',
-                  )}>
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className={cn(
-                        'flex items-center justify-center w-8 h-8 rounded-full shrink-0',
-                        promoOn ? 'bg-red-600' : 'bg-gray-100',
-                      )}>
-                        <CreditCard className={cn('w-4 h-4', promoOn ? 'text-white' : 'text-gray-900')} />
-                      </div>
-                      <p className="text-xs font-black text-gray-500 leading-tight">
-                        Tarjeta<br className="hidden sm:block" /> {promoOn ? '3 cuotas sin interés' : '3 cuotas (10% de recargo)'}
-                      </p>
-                      {promoOn && (
-                        <span className="ml-auto inline-flex self-start rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-600">
-                          Promo
-                        </span>
-                      )}
-                    </div>
-                    <p className={cn('text-2xl md:text-3xl font-black tracking-tight break-words', promoOn ? 'text-red-600' : 'text-gray-900')}>
-                      <Ars>3 × {formatCurrency(installment)}</Ars>
-                    </p>
-                    <p className="mt-0.5 text-xs text-gray-500 font-bold">
-                      {promoOn ? 'Sin recargo' : <Ars>Total {formatCurrency(cardPriceArs)}</Ars>}
-                    </p>
-                  </div>
-                </div>
-
-                <p className="text-xs text-gray-400 font-medium">
-                  Precios en pesos calculados al tipo de cambio actual. El valor en USD es de referencia.
-                </p>
+          {/* Precio: el USD manda; debajo, cómo se paga en pesos */}
+          <div className="space-y-4 border-b border-[#d6d6d6] pb-5 md:pb-6">
+            <div>
+              <div className="flex flex-wrap items-baseline gap-x-2.5">
+                <span className="text-[28px] font-semibold leading-[1.14] tracking-[-0.022em] text-gray-900 tabular-nums md:text-[34px]">
+                  ${activePrice.toFixed(2)}
+                  <span className="ml-1 text-[17px] font-normal tracking-[-0.022em] text-gray-600">USD</span>
+                </span>
+                {hasSale && <span className="t-body text-gray-600 line-through tabular-nums">${Number(product.price).toFixed(2)}</span>}
+                {hasSale && discountPct > 0 && <span className="t-caption font-semibold text-red-600">-{discountPct}%</span>}
+                {productClueInfo && (
+                  <GiveawayInlinePriceClue
+                    clueId={`producto:${product.slug}`}
+                    label={`Producto: ${product.title}`}
+                    position={productClueInfo.position}
+                    digit={productClueInfo.digit}
+                  />
+                )}
               </div>
-            );
-          })()}
+              {hasSale && (
+                <p className="mt-1 t-caption text-red-600">Ahorrás ${(Number(product.price) - activePrice).toFixed(0)} USD</p>
+              )}
+            </div>
+            <PaymentCards priceUsd={activePrice} />
+            <p className="text-[12px] leading-[1.4] text-gray-600 [text-wrap:pretty]">
+              Pesos al dólar oficial de hoy. El valor en USD es de referencia.
+            </p>
+          </div>
 
           {/* Aviso de compra anticipada — producto en camino al showroom */}
           {isComingSoon && (
-            <div className="flex items-start gap-3 rounded-lg bg-gray-100 p-5">
-              <Truck className="mt-0.5 h-5 w-5 shrink-0 text-gray-900" aria-hidden />
+            <div className="flex items-start gap-3.5 rounded-[20px] bg-parchment p-4">
+              <Truck className="mt-0.5 h-[22px] w-[22px] shrink-0 text-gray-900" strokeWidth={1.6} aria-hidden />
               <div>
-                <p className="text-sm font-black text-gray-900 ">
+                <p className="text-[15px] font-semibold leading-tight tracking-[-0.016em] text-gray-900">
                   En camino al showroom{comingSoonEta && ` · Llega ${comingSoonEta}`}
                 </p>
-                <p className="text-xs md:text-sm text-gray-600 font-bold mt-0.5">
+                <p className="mt-1 text-[14px] leading-[1.4] tracking-[-0.01em] text-gray-600">
                   Este producto todavía no llegó{comingSoonEta ? `, lo esperamos ${comingSoonEta}` : ''}.
                   Podés comprarlo ahora de forma anticipada y te avisamos apenas esté disponible
                   para retiro o envío.
@@ -286,7 +212,7 @@ export function ProductView({
           )}
 
           {/* Add to cart section */}
-          <div id="comprar-section" className="py-2 md:py-4 scroll-mt-24">
+          <div id="comprar-section" className="py-1 md:py-2 scroll-mt-24">
             <AddToCart product={product} variants={variants} guide={guide} kind={kind} fit={parseSizeFit(product.size_guide)} />
           </div>
 
@@ -294,26 +220,26 @@ export function ProductView({
           {offersEnabled && <MakeOffer productTitle={product.title} productSlug={product.slug} />}
 
           {/* Por qué comprar acá — textos exactos: las cuotas dependen de la promo vigente */}
-          <ul className="grid grid-cols-2 gap-2.5 pt-2">
+          <ul className="rounded-[20px] bg-parchment px-4 py-1.5">
             {[
-              { Icon: Shield, title: '100% original', sub: 'Con comprobante de compra' },
-              { Icon: Truck, title: 'Envío gratis', sub: 'A todo el país, con seguimiento' },
-              { Icon: CreditCard, title: 'Tarjeta en 1, 3 o 6 cuotas', sub: promoOn ? '3 cuotas sin recargo (promo)' : '3 con 10% · 6 con 20% de recargo' },
-              { Icon: Banknote, title: 'Mejor precio', sub: 'Transferencia o efectivo' },
-            ].map(({ Icon, title, sub }) => (
-              <li key={title} className="flex items-start gap-2.5 rounded-lg bg-gray-100 p-3.5">
-                <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gray-900" aria-hidden />
+              { Icon: ShieldCheck, title: '100% original', sub: 'Con su comprobante de compra' },
+              { Icon: Truck, title: 'Envío gratis con seguimiento', sub: 'Te avisamos cuando lo despachamos' },
+              { Icon: CreditCard, title: 'Tarjeta en 1, 3 o 6 cuotas', sub: promoOn ? '3 sin interés, 6 con 20% de recargo' : '3 con 10% de recargo, 6 con 20%' },
+              { Icon: Store, title: 'Showroom en San Juan', sub: 'Vení a verlo en persona, con cita previa' },
+            ].map(({ Icon, title, sub }, i) => (
+              <li key={title} className={cn('flex items-center gap-3.5 py-3', i > 0 && 'border-t border-[#d6d6d6]')}>
+                <Icon className="h-[22px] w-[22px] shrink-0 text-gray-900" strokeWidth={1.6} aria-hidden />
                 <div className="min-w-0">
-                  <p className="text-[13px] font-semibold leading-tight text-gray-900">{title}</p>
-                  <p className="mt-0.5 text-[12px] leading-tight text-gray-500">{sub}</p>
+                  <p className="text-[15px] font-semibold leading-tight tracking-[-0.016em] text-gray-900">{title}</p>
+                  <p className="mt-0.5 text-[13px] leading-[1.35] tracking-[-0.01em] text-gray-600">{sub}</p>
                 </div>
               </li>
             ))}
           </ul>
 
           {/* Antes de comprar: las dudas de quien llega del anuncio y no nos conoce */}
-          <div className="pt-3">
-            <h2 className="mb-3 text-[17px] font-semibold tracking-[-0.02em] text-gray-900">Antes de comprar</h2>
+          <div className="pt-4">
+            <h2 className="mb-3 t-tagline text-gray-900">Antes de comprar</h2>
             <FaqList items={PRODUCT_FAQ} />
           </div>
         </div>

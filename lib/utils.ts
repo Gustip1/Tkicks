@@ -29,4 +29,13 @@ export function slugify(input: string): string {
     .replace(/(^-|-$)+/g, '');
 }
 
+/** Cómo se lee un talle en pantalla: «UNICO», como lo carga el dueño, es «Único». Solo para mostrar: la compra viaja con el original. */
+export function sizeName(size: string): string {
+  return /^([uú]nico|one ?size|os)$/i.test(size.trim()) ? 'Único' : size;
+}
 
+/** «Talle M», «Talle único» */
+export function sizeLabel(size: string): string {
+  const name = sizeName(size);
+  return `Talle ${name === 'Único' ? 'único' : name}`;
+}

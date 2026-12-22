@@ -1,5 +1,6 @@
 "use client";
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createBrowserClient } from '@/lib/supabase/client';
 
@@ -17,7 +18,7 @@ export default function AdminLoginPage() {
     setError(null);
     const { error, data } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
-      setError(error.message);
+      setError(/invalid login/i.test(error.message) ? 'El email o la contraseña no coinciden.' : 'No pudimos ingresar. Probá de nuevo en un momento.');
       setLoading(false);
       return;
     }
@@ -31,58 +32,48 @@ export default function AdminLoginPage() {
     if (profile?.role === 'admin') {
       router.push('/admin');
     } else {
-      setError('No tienes permisos de administrador');
+      setError('Esta cuenta no tiene permisos de administrador.');
       await supabase.auth.signOut();
       setLoading(false);
     }
   };
 
   return (
-    <div className="mx-auto max-w-md space-y-6 p-4">
-      <div className="text-center">
-        <h1 className="t-display text-gray-900">Admin - Iniciar sesión</h1>
-        <p className="mt-2 text-sm text-gray-500">Acceso exclusivo para administradores</p>
-      </div>
+    <div className="mx-auto max-w-md py-6 md:py-10">
+      <h1 className="t-display text-gray-900">Ingresar</h1>
+      <p className="mt-2 text-[17px] leading-[1.4] tracking-[-0.022em] text-gray-600">Esta entrada es para el equipo de Tkicks.</p>
 
-      <form onSubmit={handleLogin} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700">Email</label>
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:border-gray-900 focus:outline-none"
-            placeholder="admin@tkicks.com"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700">Contraseña</label>
-          <input
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:border-gray-900 focus:outline-none"
-            placeholder="••••••••"
-          />
-        </div>
+      <form onSubmit={handleLogin} className="mt-6 space-y-4">
+        <label className="block">
+          <span className="field-label">Email</span>
+          <input type="email" required autoComplete="email" inputMode="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} className="field" />
+        </label>
+        <label className="block">
+          <span className="field-label">Contraseña</span>
+          <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="field" />
+        </label>
 
         {error && (
-          <div className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-600">
+          <p role="alert" className="rounded-[16px] bg-red-50 px-4 py-3.5 text-[15px] leading-[1.4] text-red-700">
             {error}
-          </div>
+          </p>
         )}
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-full bg-pricing px-4 py-2 text-sm font-normal text-white hover:bg-pricing-hover disabled:opacity-60 transition-colors"
-        >
-          {loading ? 'Iniciando...' : 'Iniciar sesión como Admin'}
+        <button type="submit" disabled={loading} className="btn-apple !mt-6 min-h-[52px] w-full disabled:opacity-50">
+          {loading ? 'Ingresando…' : 'Ingresar'}
         </button>
       </form>
+
+      {/* «Ingresar» está en el menú de todos: quien compró no necesita cuenta */}
+      <div className="mt-8 rounded-[20px] bg-parchment p-5">
+        <h2 className="text-[17px] font-semibold tracking-[-0.022em] text-gray-900">¿Compraste en la web?</h2>
+        <p className="mt-1 text-[15px] leading-[1.43] tracking-[-0.016em] text-gray-600">
+          No necesitás una cuenta: seguí tu pedido con el número de orden y tu email.
+        </p>
+        <Link href="/track" className="link-apple mt-2 min-h-[44px] items-center t-body">
+          Seguí tu pedido
+        </Link>
+      </div>
     </div>
   );
 }

@@ -66,8 +66,8 @@ export async function checkInstagramToken(): Promise<{ ok: true; username: strin
 /**
  * Trae los últimos posts de @tkicks.gp. El token se carga desde /admin/ajustes
  * (tabla settings, key "instagram_access_token") — no depende de env vars, así
- * el dueño lo puede renovar sin redeploy. Usado tanto por /api/instagram/posts
- * (home, fetch client-side) como por la página /nosotros (server component).
+ * el dueño lo puede renovar sin redeploy. Lo usan la portada y /nosotros en el
+ * servidor, y /api/instagram/posts.
  */
 export async function getInstagramPosts(limit = 8): Promise<InstagramPost[]> {
   const token = await readToken();

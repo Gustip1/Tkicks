@@ -24,8 +24,8 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
   return (
     <section className="bleed tile-light -mt-3 md:-mt-8 -mb-3 md:-mb-8">
       <div className="tile-inner py-20 md:py-28 text-center">
-        <h1 className="t-display">No se pudo cargar esta página.</h1>
-        <p className="t-tagline mt-3 text-[#6e6e73]">Suele pasar con la conexión. Probá de nuevo.</p>
+        <h1 className="t-display">No se pudo cargar esta página</h1>
+        <p className="mx-auto mt-3 max-w-[34ch] t-body text-gray-600">Suele pasar con la conexión. Probá de nuevo.</p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <button type="button" onClick={() => window.location.reload()} className="btn-apple">
             Recargar

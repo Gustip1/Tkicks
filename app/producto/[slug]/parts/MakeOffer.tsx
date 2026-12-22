@@ -102,7 +102,7 @@ export function MakeOffer({ productTitle, productSlug }: { productTitle: string;
             <h2 id="offer-title" className="pr-10 text-[22px] sm:text-[26px] font-semibold leading-tight tracking-[-0.015em]">
               ¿Cuánto ofrecés?
             </h2>
-            <p id="offer-help" className="mt-1.5 truncate text-[15px] text-gray-500">{productTitle}</p>
+            <p id="offer-help" className="mt-1.5 truncate text-[15px] text-gray-600">{productTitle}</p>
           </SheetHandleArea>
 
           <div className="px-6 pt-5 sm:px-8">
@@ -126,7 +126,7 @@ export function MakeOffer({ productTitle, productSlug }: { productTitle: string;
             </div>
 
             <label className="mt-4 flex items-center gap-2 rounded-[14px] border border-gray-200 px-4 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10">
-              <span className="text-[24px] font-semibold text-gray-400">{currency === 'USD' ? 'US$' : '$'}</span>
+              <span className="text-[24px] font-semibold text-gray-600">{currency === 'USD' ? 'US$' : '$'}</span>
               <input
                 type="number"
                 inputMode="decimal"
@@ -142,7 +142,7 @@ export function MakeOffer({ productTitle, productSlug }: { productTitle: string;
             <div className="mt-4">
               <PhoneField id="offer-phone" value={phone} onChange={setPhone} error={phoneError} />
             </div>
-            <p className="mt-2.5 text-[13px] text-gray-500">Te respondemos por WhatsApp a ese número.</p>
+            <p className="mt-2.5 text-[13px] text-gray-600">Te respondemos por WhatsApp a ese número.</p>
           </div>
 
           <div className="px-6 pb-2 pt-6 sm:px-8 sm:pb-7">

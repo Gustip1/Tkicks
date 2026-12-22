@@ -101,7 +101,7 @@ export function Sidebar() {
     >
       {/* Barra superior: misma altura que la nav, con el logo y la X */}
       <div className="h-12 shrink-0 flex items-center justify-between px-2">
-        <Link prefetch={false} href="/" onClick={close} className="px-2" aria-label="Inicio">
+        <Link prefetch={false} href="/" onClick={close} className="flex min-h-[44px] items-center px-2" aria-label="Inicio">
           <Image src={logo} alt="Tkicks" className="h-8 w-auto invert" />
         </Link>
         <button
@@ -204,20 +204,20 @@ export function Sidebar() {
         </ul>
 
         {/* Links chicos al pie, como "Cuenta" / "Pedidos" en el menú de Apple */}
-        <ul className="hero-rise mt-8 space-y-3 t-caption text-[#6e6e73]" {...item(9)}>
+        <ul className="hero-rise mt-5 text-[15px] tracking-[-0.016em] text-[#6e6e73]" {...item(9)}>
           {/* El link "Admin" del header está oculto en celular: éste es el único acceso al panel */}
           {isAdmin && (
-            <li><Link prefetch={false} href="/admin" onClick={close} className="hover:text-[#1d1d1f]">Panel de administración</Link></li>
+            <li><Link prefetch={false} href="/admin" onClick={close} className="flex min-h-[44px] items-center hover:text-[#1d1d1f]">Panel de administración</Link></li>
           )}
           {!isAdmin && !hasSession && (
-            <li><Link prefetch={false} href="/login" onClick={close} className="hover:text-[#1d1d1f]">Ingresar</Link></li>
+            <li><Link prefetch={false} href="/login" onClick={close} className="flex min-h-[44px] items-center hover:text-[#1d1d1f]">Ingresar</Link></li>
           )}
-          <li><Link prefetch={false} href="/track" onClick={close} className="hover:text-[#1d1d1f]">Seguí tu pedido</Link></li>
+          <li><Link prefetch={false} href="/track" onClick={close} className="flex min-h-[44px] items-center hover:text-[#1d1d1f]">Seguí tu pedido</Link></li>
           <li>
-            <a href={INSTAGRAM_URL} target="_blank" rel="noreferrer" className="hover:text-[#1d1d1f]">Instagram</a>
+            <a href={INSTAGRAM_URL} target="_blank" rel="noreferrer" className="flex min-h-[44px] items-center hover:text-[#1d1d1f]">Instagram</a>
           </li>
           <li>
-            <a href="https://www.tiktok.com/@tkicks.sj" target="_blank" rel="noreferrer" className="hover:text-[#1d1d1f]">TikTok</a>
+            <a href="https://www.tiktok.com/@tkicks.sj" target="_blank" rel="noreferrer" className="flex min-h-[44px] items-center hover:text-[#1d1d1f]">TikTok</a>
           </li>
         </ul>
       </nav>

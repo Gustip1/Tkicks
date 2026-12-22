@@ -181,7 +181,7 @@ export function Header() {
             <Link
               prefetch={false}
               href="/"
-              className="pointer-events-auto flex items-center shrink-0 px-2"
+              className="pointer-events-auto flex min-h-[44px] items-center shrink-0 px-2"
               aria-label="Inicio"
               onMouseEnter={() => setMenu(null)}
             >

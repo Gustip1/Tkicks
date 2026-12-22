@@ -25,7 +25,7 @@ export default function RegisterPage() {
     });
 
     if (authError) {
-      setError(authError.message);
+      setError(friendlyError(authError.message));
       setLoading(false);
       return;
     }
@@ -36,7 +36,7 @@ export default function RegisterPage() {
         .insert({ id: data.user.id, role: 'user', display_name: displayName });
 
       if (profileError) {
-        setError('Error creando perfil: ' + profileError.message);
+        setError(friendlyError(''));
         setLoading(false);
         return;
       }
@@ -48,85 +48,62 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md space-y-6 p-4">
-      <div className="text-center">
-        <h1 className="t-display text-gray-900">Crear cuenta</h1>
-        <p className="mt-2 text-sm text-gray-500">Registrate para seguir tus pedidos y más</p>
-      </div>
+    <div className="mx-auto max-w-md py-6 md:py-10">
+      <h1 className="t-display text-gray-900">Crear cuenta</h1>
+      <p className="mt-2 text-[17px] leading-[1.4] tracking-[-0.022em] text-gray-600">Para seguir tus pedidos desde un solo lugar.</p>
 
-      <form onSubmit={handleRegister} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700">Nombre</label>
-          <input
-            type="text"
-            required
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            className="mt-1 w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:border-gray-900 focus:outline-none"
-            placeholder="Tu nombre"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700">Email</label>
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:border-gray-900 focus:outline-none"
-            placeholder="tu@email.com"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700">Contraseña</label>
-          <input
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:border-gray-900 focus:outline-none"
-            placeholder="••••••••"
-            minLength={6}
-          />
-        </div>
+      <form onSubmit={handleRegister} className="mt-6 space-y-4">
+        <label className="block">
+          <span className="field-label">Nombre</span>
+          <input type="text" required autoComplete="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="field" />
+        </label>
+        <label className="block">
+          <span className="field-label">Email</span>
+          <input type="email" required autoComplete="email" inputMode="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} className="field" />
+        </label>
+        <label className="block">
+          <span className="field-label">Contraseña, 6 caracteres como mínimo</span>
+          <input type="password" required minLength={6} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="field" />
+        </label>
 
         {error && (
-          <div className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-600">
+          <p role="alert" className="rounded-[16px] bg-red-50 px-4 py-3.5 text-[15px] leading-[1.4] text-red-700">
             {error}
-          </div>
+          </p>
         )}
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-full bg-pricing px-4 py-2 text-sm font-normal text-white hover:bg-pricing-hover disabled:opacity-60 transition-colors"
-        >
-          {loading ? 'Creando cuenta...' : 'Crear cuenta'}
+        <button type="submit" disabled={loading} className="btn-apple !mt-6 min-h-[52px] w-full disabled:opacity-50">
+          {loading ? 'Creando la cuenta…' : 'Crear cuenta'}
         </button>
       </form>
 
-      <div className="text-center text-sm text-gray-500">
-        ¿Ya tienes cuenta?{' '}
-        <Link href="/login" className="text-gray-900 font-bold hover:underline">
-          Iniciar sesión
-        </Link>
-      </div>
+      <button
+        type="button"
+        onClick={async () => {
+          setError(null);
+          const origin = typeof window !== 'undefined' ? window.location.origin : '';
+          const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${origin}/account` } });
+          if (error) setError(friendlyError(error.message));
+        }}
+        className="btn-apple-ghost mt-3 min-h-[52px] w-full"
+      >
+        Continuar con Google
+      </button>
 
-      <div className="mt-6">
-        <button
-          onClick={async () => {
-            setError(null);
-            const origin = typeof window !== 'undefined' ? window.location.origin : '';
-            const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${origin}/account` } });
-            if (error) setError(error.message);
-          }}
-          className="w-full rounded border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50 transition-colors"
-        >
-          Continuar con Google
-        </button>
-      </div>
+      <p className="mt-6 text-center text-[15px] tracking-[-0.016em] text-gray-600">
+        ¿Ya tenés cuenta?{' '}
+        <Link href="/login" className="text-primary">
+          Ingresar
+        </Link>
+      </p>
     </div>
   );
+}
+
+/** Los mensajes de Supabase vienen en inglés */
+function friendlyError(message: string): string {
+  if (/already registered|already exists/i.test(message)) return 'Ya hay una cuenta con ese email.';
+  if (/password/i.test(message)) return 'La contraseña tiene que tener 6 caracteres como mínimo.';
+  if (/email/i.test(message)) return 'Revisá el email.';
+  return 'No pudimos crear la cuenta. Probá de nuevo en un momento.';
 }

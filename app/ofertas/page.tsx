@@ -8,7 +8,7 @@ export const fetchCache = 'force-no-store';
 
 export const metadata = {
   title: 'Ofertas | Tkicks',
-  description: 'Descubre nuestras ofertas especiales en sneakers y streetwear 100% originales.',
+  description: 'Sneakers y streetwear 100% originales rebajados, con envío gratis a todo el país.',
 };
 
 export default async function OfertasPage() {
@@ -21,9 +21,8 @@ export default async function OfertasPage() {
 
   return (
     <>
-      {/* La franja negra va pegada al menú; la pista del sorteo queda debajo */}
       <OfertasClient products={(data ?? []) as unknown as Product[]} />
-      <div className="flex justify-center py-2">
+      <div className="flex justify-center py-2 empty:hidden">
         <GiveawayInlinePriceClue clueId="/ofertas" label="Ofertas" position={2} digit="0" />
       </div>
     </>

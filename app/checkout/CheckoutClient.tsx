@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { useCartStore } from '@/store/cart';
 import { useCheckoutStore, PaymentMethod } from '@/store/checkout';
-import { formatARS, formatCurrency, cn } from '@/lib/utils';
+import { formatARS, formatCurrency, cn, sizeLabel } from '@/lib/utils';
 import { useDolarRate } from '@/components/DolarRateProvider';
 import { useInstallmentsPromo } from '@/components/InstallmentsPromoProvider';
 import { getCardSurchargeRate } from '@/lib/promo';
@@ -20,21 +20,18 @@ import { closeCheckoutLead, saveLead, waLink } from '@/lib/contact';
 import { CardInstallments, cardTotalArs, cardTotalUsd, CARD_BRAND_LABEL, cardBrandOf, canonicalProvince, surchargeLabel } from '@/lib/payments/card';
 import type { PaywayPublicConfig } from '@/lib/payments/payway';
 import {
-  MapPin,
   Truck,
   Store,
   CreditCard,
   Banknote,
-  Bitcoin,
+  Landmark,
   ChevronRight,
   ChevronLeft,
-  Upload,
   Check,
   Clock,
   ShieldCheck,
-  ExternalLink,
   AlertCircle,
-  Package,
+  Lock,
 } from 'lucide-react';
 
 type Step = 1 | 2;
@@ -196,10 +193,14 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
   const cardPromoOn = cardQuote?.promoOn ?? promoOn;
   const cardRate = cardQuote?.dollarRate ?? dolarOficial;
 
-  // Con la promo activa, 3 cuotas cuestan lo mismo que 1 pago: se ofrece primero
+  // Con la promo activa, 3 cuotas cuestan lo mismo que 1 pago: se ofrece primero.
+  // Si se apaga antes de que elija, vuelve a 1 pago (3 cuotas ya tendrían recargo).
+  const installmentsChosen = useRef(false);
   useEffect(() => {
+    if (installmentsChosen.current) return;
     if (cardPromoOn) setCardInstallments(3);
-  }, [cardPromoOn]);
+    else if (!cardQuote) setCardInstallments(1);
+  }, [cardPromoOn, cardQuote]);
 
   // ─── Cupón de descuento ───
   const [couponInput, setCouponInput] = useState('');
@@ -577,11 +578,20 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
 
   if (!mounted) {
     return (
-      <div className="max-w-5xl mx-auto py-6 md:py-10 space-y-4" aria-busy="true" aria-label="Cargando checkout">
-        <div className="skeleton h-8 w-40 rounded" />
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <div className="skeleton h-[420px] rounded-lg" />
-          <div className="skeleton h-[260px] rounded-lg" />
+      <div className="mx-auto max-w-6xl py-3 md:px-4 md:py-10" aria-busy="true" aria-label="Cargando checkout">
+        <h1 className="t-display text-gray-900">Finalizar compra</h1>
+        <div className="mt-4 grid grid-cols-2 gap-2 lg:max-w-[420px]">
+          <div className="skeleton h-1 rounded-full" />
+          <div className="skeleton h-1 rounded-full" />
+        </div>
+        <div className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-10">
+          <div className="space-y-2.5">
+            <div className="skeleton h-[72px] rounded-[20px] lg:hidden" />
+            <div className="skeleton !mt-8 h-7 w-48 rounded-lg lg:!mt-0" />
+            <div className="skeleton h-[76px] rounded-[18px]" />
+            <div className="skeleton h-[76px] rounded-[18px]" />
+          </div>
+          <div className="skeleton hidden h-[320px] rounded-[20px] lg:block" />
         </div>
       </div>
     );
@@ -596,82 +606,58 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
       `Hola, pagué con tarjeta en la web y quiero confirmar el pago.${o.orderRef ? ` Pedido ${o.orderRef}.` : ''}`
     );
     return (
-      <div className="min-h-[80vh] flex items-center justify-center bg-white px-4">
-        <div className="success-enter max-w-md w-full text-center space-y-6">
-          <div className="w-20 h-20 rounded-full bg-gray-900 flex items-center justify-center mx-auto">
-            {approved ? <DrawnCheck /> : <Clock className="w-10 h-10 text-white" />}
-          </div>
-          <h1 className="t-display text-gray-900">
-            {o.sandbox && approved ? 'Pago de prueba aprobado.' : approved ? 'Pago aprobado.' : 'Estamos confirmando tu pago.'}
-          </h1>
-          <p className="text-gray-500 font-bold text-sm">
-            {o.sandbox ? (
-              'Modo de prueba de Payway: no se cobró nada y el pedido no se guardó.'
-            ) : approved ? (
-              <>
-                {completedOrderNumber ? (
-                  <>Tu pedido <span className="text-gray-900 font-black">{completedOrderNumber}</span> está confirmado. </>
-                ) : (
-                  'Tu pedido está confirmado. '
-                )}
-                Pagaste {paidLine}.
-              </>
-            ) : (
-              'El banco todavía no nos confirmó el cobro. No lo intentes de nuevo: te escribimos apenas se acredite.'
-            )}
-          </p>
-          {!o.sandbox && (
-            <div className="bg-gray-50 rounded-xl border border-gray-200 p-4 text-left space-y-2">
-              <p className="text-xs text-gray-400 font-bold">Próximos pasos</p>
-              <ul className="text-sm text-gray-600 space-y-1.5">
-                {approved ? (
-                  <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-gray-900" aria-hidden />
-                    {o.pickup
-                      ? 'Te contactamos para coordinar el retiro en el showroom'
-                      : 'Te avisamos por WhatsApp o email cuando lo despachemos'}
-                  </li>
-                ) : (
-                  <li className="flex items-start gap-2">
-                    <Clock className="mt-0.5 h-4 w-4 shrink-0 text-gray-900" aria-hidden />
-                    Tu pedido queda reservado mientras se confirma el pago
-                  </li>
-                )}
-                <li className="flex items-start gap-2">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-gray-900" aria-hidden />
-                  ¿Dudas? Escribinos por{' '}
-                  <a
-                    href={`https://wa.me/${WHATSAPP_NUMBER}?text=${waText}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-gray-900 font-black underline"
-                  >
-                    WhatsApp
+      <Outcome
+        icon={approved ? <DrawnCheck /> : <Clock className="h-9 w-9 text-white" strokeWidth={1.7} aria-hidden />}
+        title={o.sandbox && approved ? 'Pago de prueba aprobado' : approved ? 'Pago aprobado' : 'Estamos confirmando tu pago'}
+        body={
+          o.sandbox ? (
+            'Modo de prueba de Payway: no se cobró nada y el pedido no se guardó.'
+          ) : approved ? (
+            <>
+              {completedOrderNumber ? (
+                <>
+                  Tu pedido <span className="font-semibold text-gray-900">{completedOrderNumber}</span> está confirmado.{' '}
+                </>
+              ) : (
+                'Tu pedido está confirmado. '
+              )}
+              Pagaste {paidLine}.
+            </>
+          ) : (
+            'El banco todavía no nos confirmó el cobro. No lo intentes de nuevo: te escribimos apenas se acredite.'
+          )
+        }
+        next={
+          o.sandbox
+            ? []
+            : [
+                approved
+                  ? o.pickup
+                    ? 'Te contactamos para coordinar el retiro en el showroom.'
+                    : 'Te avisamos por WhatsApp o email cuando lo despachemos.'
+                  : 'Tu pedido queda reservado mientras se confirma el pago.',
+                <>
+                  Si tenés dudas,{' '}
+                  <a href={`https://wa.me/${WHATSAPP_NUMBER}?text=${waText}`} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                    escribinos por WhatsApp
                   </a>
-                </li>
-              </ul>
-            </div>
-          )}
-          <button
-            onClick={() => router.push('/productos')}
-            className="w-full py-3 rounded-full bg-pricing text-white font-normal text-sm hover:bg-pricing-hover transition-colors"
-          >
-            Seguir comprando
-          </button>
-        </div>
-      </div>
+                  .
+                </>,
+              ]
+        }
+      />
     );
   }
 
   // ─── Transferencia: pedido reservado, falta pagar ───
   if (orderComplete && completedTransfer) {
     return (
-      <div className="bg-white px-4 py-8 md:py-14">
+      <div className="bg-white py-8 md:py-14">
         <div className="success-enter mx-auto max-w-md space-y-6 text-center">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-gray-900">
             <DrawnCheck />
           </div>
-          <h1 className="t-display text-gray-900">Tu pedido está reservado.</h1>
+          <h1 className="t-display text-gray-900">Tu pedido está reservado</h1>
           <p className="t-body text-gray-600">
             Pedido <span className="font-semibold text-gray-900">{completedOrderNumber}</span>. Para confirmarlo, transferí el
             total y mandanos el comprobante.
@@ -694,118 +680,86 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
   // ─── Order Complete Screen ───
   if (orderComplete) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center bg-white px-4">
-        <div className="success-enter max-w-md w-full text-center space-y-6">
-          <div className="w-20 h-20 rounded-full bg-gray-900 flex items-center justify-center mx-auto">
-            <DrawnCheck />
-          </div>
-          <h1 className="t-display text-gray-900">
-            {completedPaymentMethod === 'installments_3' ? 'Listo.' : 'Pedido confirmado.'}
-          </h1>
-          <p className="text-gray-500 font-bold text-sm">
-            {completedPaymentMethod === 'installments_3' ? (
-              'Te enviamos tu pedido por WhatsApp para coordinar el link de pago con tarjeta.'
+      <Outcome
+        icon={<DrawnCheck />}
+        title={completedPaymentMethod === 'installments_3' ? 'Listo' : 'Pedido confirmado'}
+        body={
+          completedPaymentMethod === 'installments_3' ? (
+            'Te enviamos tu pedido por WhatsApp para coordinar el link de pago con tarjeta.'
+          ) : (
+            <>
+              Registramos tu pedido <span className="font-semibold text-gray-900">{completedOrderNumber}</span>.
+            </>
+          )
+        }
+        next={[
+          completedPaymentMethod === 'crypto_transfer' &&
+            (completedProofUploaded ? (
+              'Recibimos el comprobante. Lo validamos a la brevedad.'
             ) : (
-              <>Tu orden <span className="text-gray-900 font-black">{completedOrderNumber}</span> fue registrada con éxito.</>
-            )}
-          </p>
-          <div className="bg-gray-50 rounded-xl border border-gray-200 p-4 text-left space-y-2">
-            <p className="text-xs text-gray-400 font-bold ">Próximos pasos</p>
-            <ul className="text-sm text-gray-600 space-y-1.5">
-              {completedPaymentMethod === 'crypto_transfer' && !completedProofUploaded && (
-                <li className="flex items-start gap-2">
-                  <span className="text-gray-900 mt-0.5">!</span>
-                  Envianos el comprobante de transferencia por WhatsApp al{' '}
-                  <a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noopener noreferrer" className="text-gray-900 font-black underline">
-                    WhatsApp
-                  </a>
-                </li>
-              )}
-              {completedPaymentMethod === 'crypto_transfer' && completedProofUploaded && (
-                <li className="flex items-start gap-2">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-gray-900" aria-hidden />
-                  Comprobante recibido. Lo validamos a la brevedad.
-                </li>
-              )}
-              {completedPaymentMethod === 'installments_3' && (
-                <li className="flex items-start gap-2">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-gray-900" aria-hidden />
-                  El equipo de Tkicks te enviará el link de pago con tarjeta por WhatsApp
-                </li>
-              )}
-              {completedPaymentMethod === 'cash' && (
-                <li className="flex items-start gap-2">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-gray-900" aria-hidden />
-                  Te contactaremos para coordinar el retiro en showroom
-                </li>
-              )}
-              <li className="flex items-start gap-2">
-                <Check className="mt-0.5 h-4 w-4 shrink-0 text-gray-900" aria-hidden />
-                Recibirás actualizaciones por WhatsApp o email
-              </li>
-            </ul>
-          </div>
-          <div className="flex flex-col sm:flex-row gap-3">
-            <button
-              onClick={() => router.push('/productos')}
-              className="flex-1 py-3 rounded-full bg-pricing text-white font-normal text-sm hover:bg-pricing-hover transition-colors"
-            >
-              Seguir comprando
-            </button>
-          </div>
-        </div>
-      </div>
+              <>
+                Mandanos el comprobante de la transferencia por{' '}
+                <a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                  WhatsApp
+                </a>
+                .
+              </>
+            )),
+          completedPaymentMethod === 'installments_3' && 'Te mandamos el link de pago con tarjeta por WhatsApp.',
+          completedPaymentMethod === 'cash' && 'Te contactamos para coordinar el retiro en el showroom.',
+          'Te avisamos cada novedad por WhatsApp o email.',
+        ]}
+      />
     );
   }
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="max-w-6xl mx-auto px-4 py-6 md:py-10">
+      <div className="max-w-6xl mx-auto py-3 md:px-4 md:py-10">
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="t-display text-gray-900">Finalizar compra</h1>
-          {/* Step indicator */}
-          <div className="mt-4 flex items-center gap-2">
-            <div className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-black transition-colors ${
-              step >= 1 ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-400'
-            }`}>
-              <span className="w-5 h-5 rounded-full bg-white text-gray-900 text-xs flex items-center justify-center font-black">1</span>
-              Entrega
-            </div>
-            <ChevronRight className="w-4 h-4 text-gray-400" />
-            <div className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-black transition-colors ${
-              step >= 2 ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-400'
-            }`}>
-              <span className={`w-5 h-5 rounded-full text-xs flex items-center justify-center font-black ${
-                step >= 2 ? 'bg-white text-gray-900' : 'bg-gray-200 text-gray-500'
-              }`}>2</span>
-              Pago
-            </div>
-          </div>
-        </div>
+        <h1 className="t-display text-gray-900">Finalizar compra</h1>
+        <ol className="mt-4 grid grid-cols-2 gap-2 lg:max-w-[420px]" aria-label="Pasos">
+          {['Entrega', 'Pago'].map((label, i) => (
+            <li key={label} aria-current={step === i + 1 ? 'step' : undefined}>
+              <span aria-hidden className={cn('block h-1 rounded-full transition-colors duration-300', step >= i + 1 ? 'bg-[#1d1d1f]' : 'bg-[#d2d2d7]')} />
+              <span className={cn('mt-2 block text-[14px] tracking-[-0.016em]', step === i + 1 ? 'font-semibold text-gray-900' : 'text-gray-600')}>
+                {i + 1}. {label}
+              </span>
+            </li>
+          ))}
+        </ol>
 
         {/* Celular: qué estás comprando y cuánto, arriba. El resumen completo queda al final. */}
-        <details className="faq-item group mb-6 rounded-2xl bg-[#f5f5f7] px-4 lg:hidden">
-          <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-            <span className="flex min-w-0 items-center gap-2.5">
+        <details className="faq-item group mt-5 rounded-[20px] bg-parchment px-4 lg:hidden">
+          <summary className="flex min-h-[72px] cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+            <span className="flex min-w-0 items-center gap-3">
               {cart.items[0]?.imageUrl && (
-                <img src={cart.items[0].imageUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg bg-white object-contain" />
+                <img src={cart.items[0].imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-[12px] bg-white object-contain" />
               )}
-              <span className="truncate text-[15px] text-gray-900">
-                {cart.items.reduce((n, it) => n + it.quantity, 0) === 1 ? '1 producto' : `${cart.items.reduce((n, it) => n + it.quantity, 0)} productos`}
-                <span className="text-gray-500"> · Envío gratis</span>
+              <span className="min-w-0 leading-tight">
+                <span className="block truncate text-[15px] font-semibold tracking-[-0.016em] text-gray-900">
+                  {cart.items.reduce((n, it) => n + it.quantity, 0) === 1 ? '1 producto' : `${cart.items.reduce((n, it) => n + it.quantity, 0)} productos`}
+                </span>
+                <span className="mt-0.5 block text-[13px] text-gray-600">Envío gratis</span>
               </span>
             </span>
-            <span className="flex shrink-0 items-center gap-1.5 text-[17px] font-semibold text-gray-900 tabular-nums">
-              {formatARS(totalARS)}
-              <ChevronRight className="h-4 w-4 text-gray-500 transition-transform duration-200 group-open:rotate-90" aria-hidden />
+            <span className="flex shrink-0 items-center gap-1.5">
+              <span className="text-right leading-tight">
+                <span className="block text-[17px] font-semibold tracking-[-0.022em] text-gray-900 tabular-nums">{formatARS(totalARS)}</span>
+                {inInstallments && (
+                  <span className="mt-0.5 block text-[13px] text-gray-600 tabular-nums">
+                    {installmentsCount} × {formatARS(totalARS / installmentsCount)}
+                  </span>
+                )}
+              </span>
+              <ChevronRight className="h-4 w-4 text-gray-600 transition-transform duration-200 group-open:rotate-90" aria-hidden />
             </span>
           </summary>
           <ul className="space-y-2.5 border-t border-[#d6d6d6] py-3.5">
             {cart.items.map((it) => (
               <li key={`${it.productId}-${it.size}`} className="flex items-baseline justify-between gap-3 text-[14px]">
                 <span className="min-w-0 truncate text-gray-900">
-                  {it.title} <span className="text-gray-500">· Talle {it.size}{it.quantity > 1 ? ` · x${it.quantity}` : ''}</span>
+                  {it.title} <span className="text-gray-600">· {sizeLabel(it.size)}{it.quantity > 1 ? ` · x${it.quantity}` : ''}</span>
                 </span>
                 <span className="shrink-0 text-gray-700 tabular-nums">US$ {(it.price * it.quantity).toFixed(2)}</span>
               </li>
@@ -813,115 +767,80 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
           </ul>
         </details>
 
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="mt-7 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-10">
           {/* Main content — al cambiar de paso entra de nuevo */}
-          <div key={step} className={`space-y-6 ${stepChanged.current ? 'step-enter' : ''}`}>
+          <div key={step} className={`space-y-7 ${stepChanged.current ? 'step-enter' : ''}`}>
             {/* ═══════════════ STEP 1: DELIVERY ═══════════════ */}
             {step === 1 && (
               <>
                 {/* Delivery method selector */}
-                <div className="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 space-y-5">
-                  <h2 className="t-tagline flex items-center gap-2">
-                    <Package className="w-5 h-5" />
-                    Método de entrega
+                <section aria-labelledby="entrega-title">
+                  <h2 id="entrega-title" className="t-tagline text-gray-900">
+                    ¿Cómo lo recibís?
                   </h2>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <button
-                      type="button"
+                  <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                    <PaymentOption
+                      selected={checkout.fulfillment === 'pickup'}
                       onClick={() => checkout.setFulfillment('pickup')}
-                      className={`relative flex items-center gap-3 p-4 rounded-lg border transition-[box-shadow,border-color] duration-150 ${
-                        checkout.fulfillment === 'pickup'
-                          ? 'border-transparent bg-white ring-2 ring-primary-hover'
-                          : 'border-gray-200 bg-white hover:border-gray-400'
-                      }`}
-                    >
-                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                        checkout.fulfillment === 'pickup' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600'
-                      }`}>
-                        <Store className="w-5 h-5" />
-                      </div>
-                      <div className="text-left">
-                        <p className="text-sm font-black text-gray-900">Retiro en Showroom</p>
-                        <p className="text-xs text-gray-400 font-bold">Gratis · San Juan</p>
-                      </div>
-                      {checkout.fulfillment === 'pickup' && (
-                        <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-gray-900 flex items-center justify-center">
-                          <Check className="w-3 h-3 text-white" />
-                        </div>
-                      )}
-                    </button>
-                    <button
-                      type="button"
+                      icon={<Store className="h-5 w-5" strokeWidth={1.7} />}
+                      title="Retiro en el showroom"
+                      description="Gratis, en San Juan"
+                    />
+                    <PaymentOption
+                      selected={checkout.fulfillment === 'shipping'}
                       onClick={() => checkout.setFulfillment('shipping')}
-                      className={`relative flex items-center gap-3 p-4 rounded-lg border transition-[box-shadow,border-color] duration-150 ${
-                        checkout.fulfillment === 'shipping'
-                          ? 'border-transparent bg-white ring-2 ring-primary-hover'
-                          : 'border-gray-200 bg-white hover:border-gray-400'
-                      }`}
-                    >
-                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                        checkout.fulfillment === 'shipping' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600'
-                      }`}>
-                        <Truck className="w-5 h-5" />
-                      </div>
-                      <div className="text-left">
-                        <p className="text-sm font-black text-gray-900">Envío a domicilio</p>
-                        <p className="text-xs text-gray-500 font-bold">100% Gratis</p>
-                      </div>
-                      {checkout.fulfillment === 'shipping' && (
-                        <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-gray-900 flex items-center justify-center">
-                          <Check className="w-3 h-3 text-white" />
-                        </div>
-                      )}
-                    </button>
+                      icon={<Truck className="h-5 w-5" strokeWidth={1.7} />}
+                      title="Envío a domicilio"
+                      description="Gratis a todo el país"
+                    />
                   </div>
-                </div>
+                </section>
 
                 {/* Contact info & shipping address */}
-                <div className="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 space-y-5">
-                  <h2 className="t-tagline flex items-center gap-2">
-                    <MapPin className="w-5 h-5" />
-                    {checkout.fulfillment === 'shipping' ? 'Datos de envío' : 'Datos de contacto'}
+                <section aria-labelledby="datos-title">
+                  <h2 id="datos-title" className="t-tagline text-gray-900">
+                    {checkout.fulfillment === 'shipping' ? '¿A dónde lo mandamos?' : 'Tus datos'}
                   </h2>
 
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {/* Nombre y Apellido */}
-                    <InputField label="Nombre *" value={checkout.contact.firstName} error={errors.firstName}
+                  {/* Los datos cortos van de a dos por renglón también en el celular: el formulario queda más corto */}
+                  <div className="mt-3 grid grid-cols-2 items-start gap-x-3 gap-y-4">
+                    <InputField label="Nombre" value={checkout.contact.firstName} error={errors.firstName}
                       autoComplete="given-name" inputMode="text"
                       onChange={(v) => checkout.updateContact({ firstName: v })} />
-                    <InputField label="Apellido *" value={checkout.contact.lastName} error={errors.lastName}
+                    <InputField label="Apellido" value={checkout.contact.lastName} error={errors.lastName}
                       autoComplete="family-name" inputMode="text"
                       onChange={(v) => checkout.updateContact({ lastName: v })} />
 
-                    {/* Email y Teléfono */}
-                    <InputField label="Email *" type="email" value={checkout.contact.email} error={errors.email}
-                      autoComplete="email" inputMode="email"
-                      onChange={(v) => checkout.updateContact({ email: v })} />
-                    <InputField label="Teléfono *" type="tel" value={checkout.contact.phone} error={errors.phone}
+                    <div className="col-span-2">
+                      <InputField label="Email" type="email" value={checkout.contact.email} error={errors.email}
+                        autoComplete="email" inputMode="email"
+                        onChange={(v) => checkout.updateContact({ email: v })} />
+                    </div>
+
+                    <InputField label="Teléfono" type="tel" value={checkout.contact.phone} error={errors.phone}
                       autoComplete="tel" inputMode="tel"
                       onChange={(v) => checkout.updateContact({ phone: v })} />
-
-                    {/* DNI — requerido siempre */}
-                    <InputField label="DNI *" value={checkout.contact.document} error={errors.document}
+                    {/* DNI: requerido siempre */}
+                    <InputField label="DNI" value={checkout.contact.document} error={errors.document}
                       autoComplete="off" inputMode="numeric"
-                      onChange={(v) => checkout.updateContact({ document: v })} placeholder="Ej: 38123456" />
+                      onChange={(v) => checkout.updateContact({ document: v })} />
 
                     {/* Campos de envío */}
                     {checkout.fulfillment === 'shipping' && (
                       <>
-                        <div className="sm:col-span-2">
-                          <InputField label="Dirección *" value={checkout.address.street} error={errors.street}
+                        <div className="col-span-2">
+                          <InputField label="Dirección" value={checkout.address.street} error={errors.street}
                             autoComplete="street-address" inputMode="text"
-                            onChange={(v) => checkout.updateAddress({ street: v })} placeholder="Ej: Av. Libertador 1234, Piso 3 Dto B" />
+                            onChange={(v) => checkout.updateAddress({ street: v })} placeholder="Calle, número, piso y depto" />
                         </div>
-                        <InputField label="Código Postal *" value={checkout.address.postalCode} error={errors.postalCode}
+                        <InputField label="Código postal" value={checkout.address.postalCode} error={errors.postalCode}
                           autoComplete="postal-code" inputMode="numeric"
-                          onChange={(v) => checkout.updateAddress({ postalCode: v })} placeholder="Ej: 5400" />
-                        <InputField label="Localidad *" value={checkout.address.city} error={errors.city}
+                          onChange={(v) => checkout.updateAddress({ postalCode: v })} />
+                        <InputField label="Localidad" value={checkout.address.city} error={errors.city}
                           autoComplete="address-level2" inputMode="text"
-                          onChange={(v) => checkout.updateAddress({ city: v })} placeholder="Ej: San Juan" />
-                        <div className="sm:col-span-2">
-                          <ProvinceSelect label="Provincia *" value={checkout.address.province} error={errors.province}
+                          onChange={(v) => checkout.updateAddress({ city: v })} />
+                        <div className="col-span-2">
+                          <ProvinceSelect label="Provincia" value={checkout.address.province} error={errors.province}
                             autoComplete="address-level1"
                             onChange={(v) => checkout.updateAddress({ province: v })} />
                         </div>
@@ -929,14 +848,10 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
                     )}
                   </div>
 
-                  <button
-                    onClick={handleContinueToPayment}
-                    className="w-full py-3.5 rounded-full bg-pricing text-white font-normal text-sm hover:bg-pricing-hover transition-colors flex items-center justify-center gap-2"
-                  >
+                  <button type="button" onClick={handleContinueToPayment} className="btn-apple mt-6 min-h-[52px] w-full">
                     Continuar al pago
-                    <ChevronRight className="w-4 h-4" />
                   </button>
-                </div>
+                </section>
               </>
             )}
 
@@ -945,27 +860,26 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
               <>
                 <button
                   onClick={() => setStep(1)}
-                  className="flex items-center gap-1 text-sm text-gray-400 hover:text-gray-900 font-bold transition-colors"
+                  className="-mb-3 -mt-2 -ml-1 inline-flex min-h-[44px] items-center gap-0.5 text-[15px] tracking-[-0.016em] text-primary active:opacity-60"
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="h-4 w-4" aria-hidden />
                   Volver a entrega
                 </button>
 
-                <div className="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 space-y-5">
-                  <h2 className="t-tagline flex items-center gap-2">
-                    <CreditCard className="w-5 h-5" />
-                    Método de pago
+                <section aria-labelledby="pago-title">
+                  <h2 id="pago-title" className="t-tagline text-gray-900">
+                    ¿Cómo querés pagar?
                   </h2>
 
-                  <div className="space-y-3">
+                  <div className="mt-3 space-y-2.5">
                     {/* Option A: Cash — ONLY for pickup */}
                     {checkout.fulfillment === 'pickup' && (
                       <PaymentOption
                         selected={checkout.paymentMethod === 'cash'}
                         onClick={() => checkout.setPaymentMethod('cash')}
-                        icon={<Banknote className="w-5 h-5" />}
+                        icon={<Banknote className="h-5 w-5" strokeWidth={1.7} />}
                         title="Efectivo"
-                        description="Pagá al retirar en el showroom"
+                        description="Pagás al retirar en el showroom"
                       />
                     )}
 
@@ -973,9 +887,9 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
                     <PaymentOption
                       selected={checkout.paymentMethod === 'crypto_transfer'}
                       onClick={() => checkout.setPaymentMethod('crypto_transfer')}
-                      icon={<Bitcoin className="w-5 h-5" />}
-                      title="Transferencia / Cripto"
-                      description="Transferencia bancaria o pago con criptomonedas"
+                      icon={<Landmark className="h-5 w-5" strokeWidth={1.7} />}
+                      title="Transferencia o cripto"
+                      description={rateReady ? `${formatARS(discountedSubtotalUSD * dolarOficial)}, sin recargo` : 'Sin recargo'}
                     />
 
                     {/* Option C: tarjeta en la web con Payway, o el link por WhatsApp si no está configurado */}
@@ -986,42 +900,45 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
                           checkout.setPaymentMethod('card');
                           setCardError(null);
                         }}
-                        icon={<CreditCard className="w-5 h-5" />}
+                        icon={<CreditCard className="h-5 w-5" strokeWidth={1.7} />}
                         title="Tarjeta de crédito"
                         description={
                           cardPromoOn
-                            ? 'En 1 pago, 3 cuotas sin interés o 6 cuotas'
+                            ? rateReady
+                              ? `3 × ${formatARS((discountedSubtotalUSD * cardRate) / 3)} sin interés`
+                              : '3 cuotas sin interés'
                             : 'En 1 pago sin recargo, o en 3 o 6 cuotas con recargo'
                         }
+                        highlight={cardPromoOn}
                       />
                     ) : (
                     <PaymentOption
                       selected={checkout.paymentMethod === 'installments_3'}
                       onClick={() => checkout.setPaymentMethod('installments_3')}
-                      icon={<CreditCard className="w-5 h-5" />}
-                      title={
-                        promoOn
-                          ? '3 cuotas sin interés con tarjeta'
-                          : '3 cuotas con tarjeta (10% de recargo)'
-                      }
+                      icon={<CreditCard className="h-5 w-5" strokeWidth={1.7} />}
+                      title="Tarjeta de crédito"
                       description={
                         promoOn
-                          ? 'Promo activa: mismo precio que efectivo. Te mandamos el link de pago por WhatsApp.'
-                          : '10% de recargo sobre el precio base · Link de pago por WhatsApp'
+                          ? rateReady
+                            ? `3 × ${formatARS((discountedSubtotalUSD * dolarOficial) / 3)} sin interés`
+                            : '3 cuotas sin interés'
+                          : '3 cuotas con 10% de recargo'
                       }
+                      highlight={promoOn}
                     />
                     )}
                   </div>
-                </div>
+                </section>
 
                 {/* Tarjeta de crédito con Payway */}
                 {isPayway && payway && (
-                  <div className="step-enter rounded-2xl border border-gray-200 bg-white p-5 md:p-6">
+                  <div className="step-enter border-t border-[#d6d6d6] pt-6">
                     <CardPayment
                       config={payway}
                       subtotalUsd={discountedSubtotalUSD}
                       installments={cardInstallments}
                       onInstallmentsChange={(n) => {
+                        installmentsChosen.current = true;
                         setCardInstallments(n);
                         setCardError(null);
                       }}
@@ -1049,33 +966,20 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
 
                 {/* Payment details panel */}
                 {checkout.paymentMethod === 'cash' && (
-                  <div className="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 space-y-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center">
-                        <Banknote className="w-5 h-5 text-gray-900" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-black text-gray-900">Pago en efectivo</p>
-                        <p className="text-xs text-gray-400 font-bold">Aboná al momento de retirar en nuestro showroom</p>
-                      </div>
-                    </div>
-                    <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
-                      <p className="text-xs text-gray-500 font-bold">
-                        Tu pedido queda reservado. Te mandamos la dirección exacta por email.
-                      </p>
-                    </div>
-                  </div>
+                  <p className="step-enter rounded-[20px] bg-parchment px-4 py-3.5 text-[15px] leading-[1.45] tracking-[-0.016em] text-gray-700">
+                    <span className="font-semibold text-gray-900">Pagás al retirar.</span> Tu pedido queda reservado y te mandamos la dirección exacta por email.
+                  </p>
                 )}
 
                 {checkout.paymentMethod === 'crypto_transfer' && (
-                  <div className="step-enter rounded-2xl border border-gray-200 bg-white p-5 md:p-6 space-y-4">
+                  <div className="step-enter space-y-4 border-t border-[#d6d6d6] pt-6">
                     <h3 className="t-tagline text-gray-900">Pagás por transferencia</h3>
-                    <div className="rounded-2xl bg-[#f5f5f7] p-4">
-                      <p className="text-[13px] text-gray-500">Total a transferir</p>
+                    <div className="rounded-[20px] bg-parchment p-4">
+                      <p className="text-[13px] text-gray-600">Total a transferir</p>
                       <p className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-gray-900 tabular-nums">
                         {formatARS(discountedSubtotalUSD * dolarOficial)}
                       </p>
-                      <p className="text-[14px] text-gray-500 tabular-nums">US$ {discountedSubtotalUSD.toFixed(2)} · también en dólares o USDT</p>
+                      <p className="text-[14px] text-gray-600 tabular-nums">US$ {discountedSubtotalUSD.toFixed(2)}, también en dólares o USDT</p>
                     </div>
                     {/* Primero queda el pedido, después se paga: así no se pierde si sale a la app del banco */}
                     <ol className="space-y-2.5 text-[15px] text-gray-700">
@@ -1087,31 +991,17 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
                 )}
 
                 {checkout.paymentMethod === 'installments_3' && (
-                  <div className="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 space-y-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center">
-                        <CreditCard className="w-5 h-5 text-gray-900" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-black text-gray-900">
-                          {promoOn ? '3 cuotas sin interés' : '3 cuotas con tarjeta'}
-                          {promoOn && (
-                            <span className="ml-2 inline-flex px-1.5 py-0.5 rounded bg-gray-900 text-white text-xs font-black align-middle">
-                              Promo
-                            </span>
-                          )}
-                        </p>
-                        <p className="text-xs text-gray-500 font-bold">
-                          {promoOn
-                            ? 'Promo: SIN recargo, mismo precio que efectivo'
-                            : 'Se aplica un 10% de recargo sobre el precio base'}
-                        </p>
-                      </div>
+                  <div className="step-enter space-y-5 border-t border-[#d6d6d6] pt-6">
+                    <div>
+                      <h3 className="t-tagline text-gray-900">{promoOn ? '3 cuotas sin interés' : '3 cuotas con tarjeta'}</h3>
+                      <p className="mt-1 text-[15px] leading-[1.45] tracking-[-0.016em] text-gray-600">
+                        {promoOn ? 'Sin recargo: pagás lo mismo que en efectivo.' : 'Con 10% de recargo sobre el precio.'} Te mandamos el link de pago por WhatsApp.
+                      </p>
                     </div>
 
                     {/* Marca de la tarjeta: obligatoria, viaja en el mensaje de WhatsApp */}
                     <fieldset id="card-brand" className="scroll-mt-24">
-                      <legend className="text-sm font-black text-gray-900">¿Con qué tarjeta vas a pagar?</legend>
+                      <legend className="field-label !mb-0">¿Con qué tarjeta vas a pagar?</legend>
                       <div role="radiogroup" aria-label="Tarjeta de crédito" className="mt-2.5 grid grid-cols-3 gap-2">
                         {CARD_BRANDS.map((b) => (
                           <button
@@ -1124,12 +1014,12 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
                               setCardBrandError(false);
                             }}
                             className={cn(
-                              'min-h-[48px] rounded-xl border px-2 text-[14px] leading-tight transition-[border-color,box-shadow,color] duration-150 active:scale-[0.98]',
+                              'min-h-[52px] rounded-[14px] px-2 text-[14px] leading-tight text-gray-900 transition-[transform,box-shadow] duration-150 active:scale-[0.98]',
                               cardBrand === b
-                                ? 'border-transparent bg-white font-semibold text-gray-900 ring-2 ring-primary'
+                                ? 'font-semibold shadow-[inset_0_0_0_2px_#0071e3]'
                                 : cardBrandError
-                                  ? 'border-red-300 bg-white text-gray-900'
-                                  : 'border-gray-200 bg-white text-gray-900 hover:border-gray-400'
+                                  ? 'shadow-[inset_0_0_0_1px_#e30000]'
+                                  : 'shadow-[inset_0_0_0_1px_#c7c7cc]'
                             )}
                           >
                             {b}
@@ -1137,60 +1027,33 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
                         ))}
                       </div>
                       {cardBrandError && (
-                        <p role="alert" className="mt-2 flex items-center gap-1.5 text-xs font-bold text-red-600">
-                          <AlertCircle className="h-3.5 w-3.5" aria-hidden />
+                        <p role="alert" className="field-error">
                           Elegí la tarjeta para que te mandemos el link de pago.
                         </p>
                       )}
                     </fieldset>
 
-                    {/* Surcharge breakdown */}
-                    <div className="bg-gray-50 rounded-xl p-4 border border-gray-200 space-y-2">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-gray-500 font-bold">Subtotal (precio base)</span>
-                        <span className="text-gray-900 font-bold">${subtotalUSD.toFixed(2)} USD</span>
-                      </div>
-                      {discountAmount > 0 && (
-                        <div className="flex justify-between text-sm">
-                          <span className="text-gray-900 font-bold">Cupón {checkout.appliedDiscount?.code}</span>
-                          <span className="text-gray-900 font-bold">-${discountAmount.toFixed(2)} USD</span>
-                        </div>
-                      )}
-                      {!promoOn && (
-                        <div className="flex justify-between text-sm">
-                          <span className="text-gray-500 font-bold">Recargo tarjeta (10%)</span>
-                          <span className="text-gray-700 font-bold">+${(discountedSubtotalUSD * surchargeRate).toFixed(2)} USD</span>
-                        </div>
-                      )}
-                      <div className="flex justify-between text-sm pt-2 border-t border-gray-200">
-                        <span className="text-gray-900 font-black">Total con tarjeta</span>
-                        <div className="text-right">
-                          <p className="text-gray-900 font-black">${totalUSD.toFixed(2)} USD</p>
-                          <p className="text-xs text-gray-500 font-bold">{formatCurrency(totalARS)}</p>
-                        </div>
-                      </div>
-                      <div className="flex justify-between text-sm">
-                        <span className="text-gray-900 font-black">3 cuotas de</span>
-                        <span className="text-gray-900 font-black">{formatCurrency(totalARS / 3)}</span>
-                      </div>
+                    <div className="rounded-[20px] bg-parchment p-4 tabular-nums">
+                      <p className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-gray-900">3 × {formatARS(totalARS / 3)}</p>
+                      <p className="mt-0.5 text-[14px] text-gray-600">
+                        Total {formatARS(totalARS)}
+                        {!promoOn && `, incluye 10% de recargo (US$ ${(discountedSubtotalUSD * surchargeRate).toFixed(2)})`}
+                      </p>
                     </div>
 
                     <button
                       type="button"
                       onClick={handleInstallmentsWhatsApp}
                       disabled={submitting}
-                      className="flex items-center justify-center gap-2 w-full py-3.5 rounded-full bg-pricing text-white font-normal text-sm hover:bg-pricing-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="btn-apple min-h-[52px] w-full disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {submitting ? (
                         <>
-                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          Procesando...
+                          <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden />
+                          Procesando…
                         </>
                       ) : (
-                        <>
-                          <ExternalLink className="w-4 h-4" />
-                          Confirmar y abrir WhatsApp
-                        </>
+                        'Confirmar y abrir WhatsApp'
                       )}
                     </button>
                   </div>
@@ -1198,9 +1061,9 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
 
                 {/* Submit error */}
                 {errors.submit && (
-                  <div className="flex items-center gap-2 rounded-xl bg-red-50 border border-red-200 px-4 py-3">
-                    <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
-                    <p className="text-sm text-red-600 font-bold">{errors.submit}</p>
+                  <div role="alert" className="flex items-start gap-2.5 rounded-[16px] bg-red-50 px-4 py-3.5">
+                    <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-red-600" aria-hidden />
+                    <p className="text-[15px] leading-[1.4] text-red-700">{errors.submit}</p>
                   </div>
                 )}
 
@@ -1209,16 +1072,15 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
                   <button
                     onClick={handleSubmitOrder}
                     disabled={submitting}
-                    className="w-full py-4 rounded-full bg-pricing text-white font-normal text-sm hover:bg-pricing-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                    className="btn-apple min-h-[52px] w-full disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {submitting ? (
                       <>
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        Procesando...
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden />
+                        Procesando…
                       </>
                     ) : (
                       <>
-                        <ShieldCheck className="w-4 h-4" />
                         {checkout.paymentMethod === 'crypto_transfer' ? 'Confirmar pedido y ver datos de pago' : 'Confirmar pedido'}
                       </>
                     )}
@@ -1233,37 +1095,33 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
 
           {/* ═══════════════ ORDER SUMMARY SIDEBAR ═══════════════ */}
           <div className="lg:sticky lg:top-6 lg:self-start space-y-4">
-            <div className="rounded-2xl border border-gray-200 bg-white p-5 space-y-4">
-              <h3 className="t-tagline text-gray-900">Resumen del pedido</h3>
+            <div className="space-y-4 rounded-[20px] bg-parchment p-5">
+              <h2 className="t-tagline text-gray-900">Resumen del pedido</h2>
 
-              <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
+              <div className="space-y-3.5 lg:max-h-[320px] lg:overflow-y-auto">
                 {cart.items.map((it) => (
-                  <div key={`${it.productId}-${it.size}`} className="flex gap-3">
-                    <div className="relative shrink-0">
-                      {it.imageUrl && (
-                        <img src={it.imageUrl} alt={it.title} className="w-14 h-14 rounded-lg object-contain bg-gray-50 border border-gray-200" />
-                      )}
-                      <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-gray-700 text-white text-xs font-black flex items-center justify-center">
-                        {it.quantity}
-                      </span>
+                  <div key={`${it.productId}-${it.size}`} className="flex items-center gap-3.5">
+                    <span className="h-[60px] w-[60px] shrink-0 overflow-hidden rounded-[14px] bg-white">
+                      {it.imageUrl && <img src={it.imageUrl} alt="" className="h-full w-full object-contain" />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-[14px] font-semibold leading-snug tracking-[-0.016em] text-gray-900">{it.title}</p>
+                      <p className="mt-0.5 text-[13px] text-gray-600">
+                        {sizeLabel(it.size)}
+                        {it.quantity > 1 && ` · ${it.quantity} unidades`}
+                      </p>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-bold text-gray-900 line-clamp-1">{it.title}</p>
-                      <p className="text-xs text-gray-400 font-bold">Talle: {it.size}</p>
-                    </div>
-                    <p className="text-xs font-black text-gray-900 whitespace-nowrap">
-                      ${(it.price * it.quantity).toFixed(2)}
-                    </p>
+                    <p className="whitespace-nowrap text-[14px] font-semibold text-gray-900 tabular-nums">${(it.price * it.quantity).toFixed(2)}</p>
                   </div>
                 ))}
               </div>
 
               {/* Cupón de descuento */}
-              <div className="border-t border-gray-200 pt-3">
+              <div className="border-t border-[#d6d6d6] pt-4">
                 {checkout.appliedDiscount ? (
                   <div className="space-y-1.5">
                     <div className={cn('flex items-center justify-between gap-2 rounded-lg px-3 py-2', couponBlocked ? 'bg-gray-100' : 'bg-gray-900')}>
-                      <span className={cn('min-w-0 text-xs font-black', couponBlocked ? 'text-gray-500' : 'text-white')}>
+                      <span className={cn('min-w-0 text-xs font-black', couponBlocked ? 'text-gray-600' : 'text-white')}>
                         Cupón {checkout.appliedDiscount.code} {couponBlocked ? 'sin aplicar' : 'aplicado'}
                       </span>
                       <button
@@ -1278,7 +1136,7 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
                         Este cupón vale solo pagando con {PAYMENT_SCOPE_LABELS[couponScope]}. Con el medio de pago que elegiste no descuenta.
                       </p>
                     ) : (
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-gray-600">
                         {checkout.appliedDiscount.headline}
                         {checkout.appliedDiscount.partial ? ' en los productos que participan' : ''}
                         {couponScope ? ` · pagando con ${PAYMENT_SCOPE_LABELS[couponScope]}` : ''}
@@ -1296,79 +1154,84 @@ export default function CheckoutClient({ payway }: { payway: PaywayPublicConfig 
                         autoCapitalize="characters"
                         autoCorrect="off"
                         enterKeyHint="done"
-                        className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-gray-100 focus:border-gray-900"
+                        className="field !min-h-[44px] !w-auto min-w-0 flex-1 !py-2"
                       />
                       <button
                         onClick={handleApplyCoupon}
                         disabled={couponValidating || !couponInput.trim()}
-                        className="min-h-[44px] shrink-0 px-4 py-2 rounded-full bg-pricing text-white text-[14px] font-normal hover:bg-pricing-hover disabled:opacity-50 transition-colors"
+                        className="btn-apple-ghost min-h-[44px] shrink-0 !px-5 !text-[15px] disabled:opacity-40"
                       >
                         {couponValidating ? '...' : 'Aplicar'}
                       </button>
                     </div>
-                    {couponError && <p className="text-xs text-red-500 font-bold">{couponError}</p>}
+                    {couponError && <p role="alert" className="field-error">{couponError}</p>}
                   </div>
                 )}
               </div>
 
-              <div className="border-t border-gray-200 pt-3 space-y-2">
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-500 font-bold">Subtotal</span>
-                  <span className="text-gray-900 font-black">${subtotalUSD.toFixed(2)} USD</span>
+              <dl className="space-y-2 border-t border-[#d6d6d6] pt-4 text-[15px] tracking-[-0.016em] tabular-nums">
+                <div className="flex justify-between gap-4">
+                  <dt className="text-gray-600">Subtotal</dt>
+                  <dd className="text-gray-900">${subtotalUSD.toFixed(2)} USD</dd>
                 </div>
                 {discountAmount > 0 && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-900 font-bold">Cupón {checkout.appliedDiscount?.code}</span>
-                    <span className="text-gray-900 font-black">-${discountAmount.toFixed(2)} USD</span>
+                  <div className="flex justify-between gap-4">
+                    <dt className="min-w-0 truncate text-gray-600">Cupón {checkout.appliedDiscount?.code}</dt>
+                    <dd className="shrink-0 text-gray-900">-${discountAmount.toFixed(2)} USD</dd>
                   </div>
                 )}
                 {showSurcharge && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-500 font-bold">Recargo {installmentsCount} cuotas ({surchargePct})</span>
-                    <span className="text-gray-700 font-black">+${(totalUSD - discountedSubtotalUSD).toFixed(2)} USD</span>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-gray-600">Recargo {installmentsCount} cuotas ({surchargePct})</dt>
+                    <dd className="text-gray-900">+${(totalUSD - discountedSubtotalUSD).toFixed(2)} USD</dd>
                   </div>
                 )}
                 {showPromo && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-900 font-semibold">Promo activa · sin recargo</span>
-                    <span className="text-gray-900 font-black">$0.00 USD</span>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-gray-600">3 cuotas sin interés</dt>
+                    <dd className="font-semibold text-gray-900">Sin recargo</dd>
                   </div>
                 )}
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-500 font-bold">Envío</span>
-                  <span className="text-gray-500 font-bold">Gratis</span>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-gray-600">Envío</dt>
+                  <dd className="font-semibold text-gray-900">Gratis</dd>
                 </div>
-                <div className="flex justify-between text-base pt-2 border-t border-gray-200">
-                  <span className="text-gray-900 font-black ">Total</span>
-                  <div className="text-right">
-                    {/* El total rueda al aplicar un cupón o cambiar las cuotas */}
-                    <p className="text-gray-900 font-black tabular-nums"><Usd value={totalUSD} /> USD</p>
-                    <p className="text-gray-900 font-black tabular-nums"><Pesos value={totalARS} /></p>
-                  </div>
+                <div className="flex justify-between gap-4 border-t border-[#d6d6d6] pt-3.5">
+                  <dt className="text-[19px] font-semibold tracking-[-0.02em] text-gray-900">Total</dt>
+                  {/* El total rueda al aplicar un cupón o cambiar las cuotas */}
+                  <dd className="text-right">
+                    <span className="block text-[19px] font-semibold leading-tight tracking-[-0.02em] text-gray-900">
+                      <Pesos value={totalARS} />
+                    </span>
+                    <span className="mt-0.5 block text-[14px] text-gray-600">
+                      <Usd value={totalUSD} /> USD
+                    </span>
+                    {inInstallments && (
+                      <span className="mt-1 block text-[14px] font-semibold text-gray-900">
+                        {installmentsCount} × {formatARS(totalARS / installmentsCount)}
+                        {showPromo && ' sin interés'}
+                      </span>
+                    )}
+                  </dd>
                 </div>
-                {inInstallments && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-900 font-black">{installmentsCount} cuotas de</span>
-                    <span className="text-gray-900 font-black">{formatCurrency(totalARS / installmentsCount)}</span>
-                  </div>
-                )}
-              </div>
+              </dl>
             </div>
 
-            {/* Ayuda a mano: en el checkout no está el botón flotante de WhatsApp */}
-            <CheckoutHelp />
+            {/* Ayuda a mano: en el checkout no está el botón flotante de WhatsApp. En celular ya salió arriba del resumen */}
+            <div className="hidden lg:block">
+              <CheckoutHelp />
+            </div>
 
-            {/* Security badges */}
-            <div className="rounded-xl bg-gray-50 border border-gray-200 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs text-gray-500">
-                <ShieldCheck className="w-4 h-4 text-gray-900" />
-                <span className="font-bold">Compra 100% segura</span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-gray-500">
-                <Package className="w-4 h-4 text-gray-900" />
-                <span className="font-bold">Productos originales garantizados</span>
-              </div>
-              <p className="pt-1 text-xs leading-relaxed text-gray-500">
+            <div className="px-1">
+              <ul className="space-y-2 text-[14px] tracking-[-0.016em] text-gray-700">
+                <li className="flex items-center gap-2.5">
+                  <ShieldCheck className="h-[18px] w-[18px] shrink-0 text-gray-900" strokeWidth={1.7} aria-hidden /> 100% original, con comprobante de compra
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Lock className="h-[18px] w-[18px] shrink-0 text-gray-900" strokeWidth={1.7} aria-hidden /> Los pagos con tarjeta los procesa Payway
+                </li>
+              </ul>
+              <p className="mt-3 text-[12px] leading-relaxed text-gray-600">
                 Las ventas son finales: los productos exclusivos no tienen cambio ni devolución. Al comprar aceptás los{' '}
                 <Link href="/terminos" target="_blank" className="text-primary underline">
                   Términos y condiciones
@@ -1397,14 +1260,44 @@ function CheckoutHelp() {
       target="_blank"
       rel="noopener noreferrer"
       onClick={() => trackEvent('whatsapp_click', 'contact', { source: 'checkout' })}
-      className="flex min-h-[56px] items-center justify-between gap-3 rounded-2xl bg-[#f5f5f7] px-4 py-3 transition-transform duration-150 active:scale-[0.98]"
+      className="flex min-h-[64px] items-center justify-between gap-3 rounded-[20px] bg-parchment px-4 py-3.5 transition-transform duration-150 active:scale-[0.98]"
     >
       <span className="min-w-0">
         <span className="block text-[15px] font-semibold text-gray-900">¿Tenés una duda antes de pagar?</span>
-        <span className="block text-[13px] text-gray-500">Escribinos por WhatsApp y te ayudamos a terminar la compra.</span>
+        <span className="mt-0.5 block text-[14px] leading-[1.35] text-gray-600">Escribinos por WhatsApp y te ayudamos.</span>
       </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-gray-500" aria-hidden />
+      <ChevronRight className="h-4 w-4 shrink-0 text-gray-600" aria-hidden />
     </a>
+  );
+}
+
+/** Cómo terminó la compra: qué pasó y qué sigue */
+function Outcome({ icon, title, body, next }: { icon: React.ReactNode; title: string; body: React.ReactNode; next: React.ReactNode[] }) {
+  const steps = next.filter(Boolean);
+  return (
+    <div className="flex min-h-[70vh] items-center justify-center bg-white py-8">
+      <div className="success-enter w-full max-w-md text-center">
+        <span className="mx-auto flex h-[72px] w-[72px] items-center justify-center rounded-full bg-[#1d1d1f]">{icon}</span>
+        <h1 className="mt-6 t-display text-gray-900">{title}</h1>
+        <p className="mt-3 text-[17px] leading-[1.45] tracking-[-0.022em] text-gray-600">{body}</p>
+        {steps.length > 0 && (
+          <div className="mt-7 rounded-[20px] bg-parchment px-5 py-4 text-left">
+            <h2 className="text-[15px] font-semibold tracking-[-0.016em] text-gray-900">Qué sigue</h2>
+            <ul className="mt-2 space-y-2 text-[15px] leading-[1.4] tracking-[-0.016em] text-gray-700">
+              {steps.map((s, i) => (
+                <li key={i} className="flex items-start gap-2.5">
+                  <Check className="mt-[3px] h-4 w-4 shrink-0 text-gray-900" aria-hidden />
+                  <span>{s}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <Link href="/productos" className="btn-apple mt-7 min-h-[52px] w-full">
+          Seguir mirando
+        </Link>
+      </div>
+    </div>
   );
 }
 
@@ -1441,7 +1334,9 @@ function InputField({
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="block text-[13px] font-semibold text-gray-600 mb-1.5">{label}</label>
+      <label htmlFor={id} className="field-label">
+        {label}
+      </label>
       <input
         id={id}
         aria-invalid={!!error}
@@ -1452,52 +1347,52 @@ function InputField({
         placeholder={placeholder}
         autoComplete={autoComplete}
         inputMode={inputMode}
-        className={`w-full rounded-md border bg-white px-4 py-3 text-[17px] text-gray-900 placeholder:text-gray-400 focus:outline-none transition-colors ${
-          error ? 'border-red-500' : 'border-gray-200 focus:border-primary'
-        }`}
+        className="field"
       />
-      <p id={`${id}-error`} className={`mt-1 text-xs text-red-600 min-h-[1rem] ${error ? '' : 'invisible'}`}>{error || ' '}</p>
+      {error && (
+        <p id={`${id}-error`} className="field-error">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
 
+/** Una opción para elegir (entrega o medio de pago): ícono, título y qué implica */
 function PaymentOption({
   selected,
   onClick,
   icon,
   title,
   description,
+  highlight = false,
 }: {
   selected: boolean;
   onClick: () => void;
   icon: React.ReactNode;
   title: string;
   description: string;
+  /** La descripción es un beneficio: va en tinta y con peso */
+  highlight?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`relative w-full flex items-center gap-4 p-4 rounded-xl border-2 transition text-left ${
-        selected
-          ? 'border-transparent bg-white ring-2 ring-primary-hover'
-          : 'border-gray-200 bg-white hover:border-gray-400'
-      }`}
-    >
-      <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
-        selected ? 'bg-pricing text-white' : 'bg-gray-100 text-gray-600'
-      }`}>
-        {icon}
-      </div>
-      <div>
-        <p className="text-sm font-black text-gray-900">{title}</p>
-        <p className="text-xs text-gray-500 font-bold">{description}</p>
-      </div>
-      {selected && (
-        <div className="absolute top-3 right-3 w-5 h-5 rounded-full bg-gray-900 flex items-center justify-center">
-          <Check className="w-3 h-3 text-white" />
-        </div>
+      aria-pressed={selected}
+      className={cn(
+        'flex min-h-[76px] w-full items-center gap-3.5 rounded-[18px] px-4 py-3 text-left transition-[transform,box-shadow] duration-150 active:scale-[0.985]',
+        selected ? 'shadow-[inset_0_0_0_2px_#0071e3]' : 'shadow-[inset_0_0_0_1px_#c7c7cc]'
       )}
+    >
+      <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-full', selected ? 'bg-[#1d1d1f] text-white' : 'bg-parchment text-gray-900')}>{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[16px] font-semibold leading-tight tracking-[-0.022em] text-gray-900">{title}</span>
+        <span className={cn('mt-1 block text-[14px] leading-tight tracking-[-0.016em] tabular-nums', highlight ? 'font-semibold text-gray-900' : 'text-gray-600')}>{description}</span>
+      </span>
+      <span aria-hidden className={cn('flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full', selected ? 'bg-[#0071e3] text-white' : 'shadow-[inset_0_0_0_1px_#86868b]')}>
+        {selected && <Check className="h-3.5 w-3.5" strokeWidth={2.6} />}
+      </span>
     </button>
   );
 }

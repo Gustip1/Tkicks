@@ -38,9 +38,9 @@ export function FavoritosClient() {
   const shown = (products ?? []).filter((p) => ids.includes(p.id));
 
   return (
-    <div className="mx-auto max-w-[1200px] px-2 py-4 md:py-8">
+    <div className="mx-auto max-w-[1200px] py-4 md:px-2 md:py-8">
       <h1 className="t-section">Favoritos</h1>
-      <p className="mt-1.5 t-caption text-gray-500">Quedan guardados en este dispositivo.</p>
+      <p className="mt-1.5 t-caption text-gray-600">Quedan guardados en este dispositivo.</p>
 
       <div className="mt-6 md:mt-10">
         {products === null ? (

@@ -27,16 +27,16 @@ export function LegalPage({
   updated?: string;
 }) {
   return (
-    <article className="mx-auto max-w-[680px] px-3 py-6 md:py-12">
+    <article className="mx-auto max-w-[680px] py-6 md:px-3 md:py-12">
       <h1 className="t-display text-gray-900">{title}</h1>
-      <p className="mt-2 t-caption text-gray-500">Vigentes desde el {updated}</p>
+      <p className="mt-2 t-caption text-gray-600">Vigentes desde el {updated}</p>
       <div className="mt-5 t-body text-gray-700">{intro}</div>
 
-      <nav aria-label="Contenido" className="mt-7 rounded-2xl bg-[#f5f5f7] p-5">
-        <ol className="space-y-2 t-caption">
+      <nav aria-label="Contenido" className="mt-7 rounded-2xl bg-[#f5f5f7] px-5 py-2.5 md:py-4">
+        <ol className="t-caption">
           {sections.map((s, i) => (
             <li key={s.id}>
-              <a href={`#${s.id}`} className="text-primary hover:underline">
+              <a href={`#${s.id}`} className="flex min-h-[44px] items-center text-primary hover:underline md:min-h-[32px]">
                 {i + 1}. {s.title}
               </a>
             </li>

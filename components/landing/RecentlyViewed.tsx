@@ -41,7 +41,7 @@ export function RecentlyViewed({ excludeId, className = '' }: { excludeId?: stri
         Vistos recientemente
       </h2>
       {/* Fila que se desliza con el dedo; en escritorio entran cuatro */}
-      <ul className="-mx-[22px] flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-[22px] pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:gap-5 md:px-0">
+      <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:gap-5 md:px-0">
         {products.map((p) => (
           <li key={p.id} className="w-[44%] shrink-0 snap-start sm:w-[30%] lg:w-[calc(25%-15px)]">
             <ProductCard product={p} />

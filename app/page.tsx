@@ -10,8 +10,11 @@ import { TrustSection } from '@/components/landing/TrustSection';
 import { Faq } from '@/components/landing/Faq';
 import { RecentlyViewed } from '@/components/landing/RecentlyViewed';
 import { faqJsonLd } from '@/lib/trust';
+import { getInstallmentsPromo } from '@/lib/installmentsPromo';
+import { getInstagramPosts } from '@/lib/instagram';
 import { InstagramFeed } from '@/components/landing/InstagramFeed';
 import { PromoBanner } from '@/components/promo/PromoBanner';
+import { Campaign } from '@/components/promo/Campaign';
 import { GiveawayInlinePriceClue } from '@/components/giveaway/GiveawayClue';
 import {
   HeroContent,
@@ -274,10 +277,12 @@ async function getMostSaved(): Promise<Product[]> {
 }
 
 export default async function HomePage() {
-  const [{ products, total }, content, mostSaved] = await Promise.all([
+  const [{ products, total }, content, mostSaved, promo, instagramPosts] = await Promise.all([
     getHomeProducts(),
     getHomeContent(),
     getMostSaved(),
+    getInstallmentsPromo(),
+    getInstagramPosts(8).catch(() => []),
   ]);
 
   const brandProducts = await getHomeBrandProducts(supabaseAnon(), content.brandEntries);
@@ -294,6 +299,9 @@ export default async function HomePage() {
       {/* Elegí tu estilo — las categorías con fotos grandes */}
       <CategoryShowcase images={content.categoryImages} />
 
+      {/* Envío gratis y, con la promo activa, 3 cuotas sin interés: sobre la misma franja gris */}
+      <Campaign />
+
       {/* Recién llegados en grilla: lo que tiene stock primero */}
       <HomeProductGrid products={products} total={total} />
 
@@ -306,7 +314,7 @@ export default async function HomePage() {
       <TrustSection />
 
       {/* Vistos recientemente — solo para quien ya estuvo mirando productos */}
-      <RecentlyViewed className="bleed tile-light px-[22px] md:px-10 pt-10 md:pt-[72px] pb-10 md:pb-[72px] [&>*]:mx-auto [&>*]:max-w-[1360px]" />
+      <RecentlyViewed className="bleed tile-light px-4 md:px-10 pt-10 md:pt-[72px] pb-10 md:pb-[72px] [&>*]:mx-auto [&>*]:max-w-[1360px]" />
 
       {/* Carruseles por marca — configurables desde /admin/portada */}
       <HomepageBrands entries={content.brandEntries} productsByEntry={brandProducts} visibleCount={content.brandsVisible} />
@@ -325,13 +333,13 @@ export default async function HomePage() {
       <Reviews reviews={content.reviews} stats={content.stats} brandCount={content.brandCount} />
 
       {/* Feed de Instagram @tkicks.gp — se oculta sola si no hay token cargado */}
-      <InstagramFeed />
+      <InstagramFeed posts={instagramPosts} />
 
       {/* Preguntas frecuentes — lo que duda quien nunca nos compró */}
       <Faq />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd()).replace(/</g, '\\u003c') }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd(promo.active)).replace(/</g, '\\u003c') }}
       />
 
       {/* Cómo comprar — último bloque antes del footer */}

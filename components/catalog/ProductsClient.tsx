@@ -1,32 +1,28 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { Brand, HOODIE_TYPES, Product, STREETWEAR_SUBCATEGORIES, StreetWearSubcategory, subcategoriesOf } from '@/types/db';
 import { ProductCard } from './ProductCard';
+import { PillNav, type PillItem } from './PillNav';
+import { CampaignBand } from '@/components/promo/Campaign';
 import { CARD_COLUMNS, CATALOG_PAGE_SIZE } from '@/lib/catalog';
-import { X, SlidersHorizontal, Grid3X3, LayoutGrid } from 'lucide-react';
+import { SlidersHorizontal, Grid3X3, LayoutGrid } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /** Skeleton con la misma silueta que ProductCard para evitar saltos de layout */
 export function ProductGridSkeleton({ count = 8, large = false }: { count?: number; large?: boolean }) {
   return (
-    <div
-      className={cn(
-        'grid gap-x-6 gap-y-10 md:gap-x-8 md:gap-y-14',
-        large
-          ? 'grid-cols-2 md:grid-cols-3'
-          : 'grid-cols-2 md:grid-cols-3 xl:grid-cols-4'
-      )}
-      aria-hidden="true"
-    >
+    <div className={cn('product-grid', large && 'product-grid--large')} aria-hidden="true">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i}>
-          <div className="skeleton aspect-square w-full rounded-xl" />
-          <div className="skeleton mt-3 h-2.5 w-1/3 rounded" />
-          <div className="skeleton mt-2 h-3.5 w-3/4 rounded" />
-          <div className="skeleton mt-2 h-4 w-1/2 rounded" />
+          <div className="store-media skeleton aspect-square w-full" />
+          <div className="skeleton mt-3 h-3 w-1/4 rounded" />
+          <div className="skeleton mt-2 h-4 w-4/5 rounded" />
+          <div className="skeleton mt-2 h-3.5 w-1/2 rounded" />
+          <div className="skeleton mt-2.5 h-4 w-2/5 rounded" />
+          <div className="skeleton mt-1.5 h-3.5 w-3/5 rounded" />
         </div>
       ))}
     </div>
@@ -42,24 +38,15 @@ function useDebouncedValue<T>(value: T, delayMs: number) {
   return debounced;
 }
 
-const categoryConfig = {
-  sneakers: {
-    title: 'Sneakers',
-    gradient: 'from-blue-600 via-purple-600 to-pink-600',
-    accent: 'bg-blue-500',
-    pattern: 'sneakers',
-    emoji: '👟',
-    filterColor: 'blue'
-  },
-  streetwear: {
-    title: 'Streetwear',
-    gradient: 'from-orange-500 via-red-500 to-pink-600',
-    accent: 'bg-purple-500',
-    pattern: 'streetwear',
-    emoji: '🔥',
-    filterColor: 'purple'
-  }
-};
+const CATEGORY_TITLES = { sneakers: 'Sneakers', streetwear: 'Streetwear' } as const;
+
+/** Las mismas en todo el catálogo: pasar de una a otra es siempre un toque */
+const SECTIONS: PillItem[] = [
+  { key: 'todo', label: 'Todo', href: '/productos' },
+  { key: 'sneakers', label: 'Sneakers', href: '/productos?sneakers' },
+  { key: 'streetwear', label: 'Streetwear', href: '/productos?streetwear' },
+  ...STREETWEAR_SUBCATEGORIES.map((sub) => ({ key: sub.value, label: sub.label, href: `/productos?streetwear&sub=${sub.value}` })),
+];
 
 const subcategoryLabels: Record<string, string> = {
   remeras: 'Remeras',
@@ -77,6 +64,7 @@ export function ProductsClient({
   brand,
   initialProducts,
   initialHasMore,
+  initialTotal,
 }: {
   category?: 'sneakers' | 'streetwear';
   subcategory?: StreetWearSubcategory;
@@ -86,6 +74,7 @@ export function ProductsClient({
   /** Primera tanda, armada en el servidor. Sin esto (búsquedas), la pide el navegador */
   initialProducts?: Product[];
   initialHasMore?: boolean;
+  initialTotal?: number;
 }) {
   const supabase = useRef(createBrowserClient());
   const searchParams = useSearchParams();
@@ -96,6 +85,7 @@ export function ProductsClient({
   const [loading, setLoading] = useState(!initialProducts);
   const [products, setProducts] = useState<Product[]>(initialProducts ?? []);
   const [hasMore, setHasMore] = useState(initialHasMore ?? false);
+  const [total, setTotal] = useState<number | null>(initialTotal ?? null);
   const skipFirstLoad = useRef(Boolean(initialProducts));
   const [availableSizes, setAvailableSizes] = useState<{ size: string; count: number }[]>([]);
   const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
@@ -113,14 +103,18 @@ export function ProductsClient({
       if (brand) return brand.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
       const sub = tipo ?? subcategory;
       if (sub && subcategoryLabels[sub]) return subcategoryLabels[sub];
-      return category ? categoryConfig[category].title : 'Productos';
+      return category ? CATEGORY_TITLES[category] : 'Productos';
     },
     [category, subcategory, tipo, brand]
   );
 
   // Un grupo del menú puede juntar varias subcategorías (Hoodies / Abrigos)
   const subs = tipo ? [tipo] : subcategory ? subcategoriesOf(subcategory) : null;
-
+  const filtersOn = selectedSizes.length + (selectedBrand && selectedBrand !== brand ? 1 : 0);
+  const clearFilters = () => {
+    setSelectedSizes([]);
+    setSelectedBrand(brand || '');
+  };
 
   const load = async (reset = true) => {
     setLoading(true);
@@ -167,6 +161,7 @@ export function ProductsClient({
       if (ids.length === 0) {
         setProducts([]);
         setHasMore(false);
+        setTotal(0);
         setLoading(false);
         return;
       }
@@ -178,6 +173,7 @@ export function ProductsClient({
     const list = (data || []) as unknown as Product[];
     setProducts((prev) => (reset ? list : [...prev, ...list]));
     setHasMore(((count || 0) > to + 1));
+    setTotal(count ?? list.length);
     setLoading(false);
     if (!reset) setPage((p) => p + 1);
     else setPage(0);
@@ -261,41 +257,26 @@ export function ProductsClient({
   }, [category, subcategory, tipo, dq, selectedSizes, selectedBrand]);
 
   return (
-    <div className="space-y-6 bg-white">
-      {/* Simple category title */}
-      <div className="flex items-center justify-between">
-        <h1 className="t-display text-gray-900">
-          {title}
-        </h1>
-      </div>
+    <div className="bg-white pb-6">
+      <h1 className={cn('text-gray-900 [overflow-wrap:anywhere]', dq ? 't-section' : 't-display')}>
+        {dq ? `Resultados para “${dq}”` : title}
+      </h1>
 
-      {/* Subcategorías: píldoras de apple.com, en una fila que se desliza en el celular */}
-      {category === 'streetwear' && (
-        <nav aria-label="Subcategoría" className="-mx-2 flex gap-2 overflow-x-auto px-2 py-0.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
-          <Link href="/productos?streetwear" aria-current={!subcategory ? 'page' : undefined} className="pill-apple">
-            Todo
-          </Link>
-          {STREETWEAR_SUBCATEGORIES.map((sub) => (
-            <Link
-              key={sub.value}
-              href={`/productos?streetwear&sub=${sub.value}`}
-              aria-current={subcategory === sub.value ? 'page' : undefined}
-              className="pill-apple"
-            >
-              {sub.label}
-            </Link>
-          ))}
-        </nav>
+      {!brand && !dq && (
+        <div className="mt-4 md:mt-5">
+          <PillNav label="Categoría" items={SECTIONS} current={subcategory ?? category ?? 'todo'} />
+        </div>
       )}
 
       {/* Tipos dentro de Hoodies / Abrigos: un nivel más abajo, solo texto */}
       {category === 'streetwear' && subcategory === 'hoodies' && (
-        <nav aria-label="Tipo" className="-mt-3 -mx-2 flex overflow-x-auto px-0.5 [scrollbar-width:none] md:mx-0">
+        <nav aria-label="Tipo" className="-mx-4 mt-1.5 flex overflow-x-auto px-1.5 [scrollbar-width:none] md:-mx-2.5 md:px-0">
           {[{ value: undefined, label: 'Todos' }, ...HOODIE_TYPES].map((t) => {
             const on = tipo === t.value;
             return (
               <Link
                 key={t.label}
+                prefetch={false}
                 href={t.value ? `/productos?streetwear&sub=hoodies&tipo=${t.value}` : '/productos?streetwear&sub=hoodies'}
                 aria-current={on ? 'page' : undefined}
                 className={cn(
@@ -310,116 +291,90 @@ export function ProductsClient({
         </nav>
       )}
 
-      {/* Filters bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      {/* Cuántos hay y filtrar por talle */}
+      <div className={cn('flex items-center justify-between gap-4 md:mb-5 md:mt-4 md:min-h-[44px]', category ? 'mb-2.5 mt-2 min-h-[44px]' : 'mb-3 mt-3.5')}>
+        <p className="t-caption text-gray-600 tabular-nums" aria-live="polite">
+          {total !== null && total > 0 && `${total} ${total === 1 ? 'producto' : 'productos'}`}
+        </p>
         <div className="flex items-center gap-3">
-          {/* Filter toggle button */}
+          {filtersOn > 0 && (
+            <button type="button" onClick={clearFilters} className="inline-flex min-h-[44px] items-center px-1 text-[14px] tracking-[-0.016em] text-primary hover:underline">
+              Limpiar
+            </button>
+          )}
           {category && (
             <button
+              type="button"
               onClick={() => {
                 setShowFilters(!showFilters);
                 if (filterOptions === 'idle') void loadFilterOptions();
               }}
               aria-expanded={showFilters}
-              aria-pressed={showFilters || selectedSizes.length > 0 || !!selectedBrand}
-              className="pill-apple gap-2"
+              aria-controls="catalog-filters"
+              className="-mr-1 inline-flex min-h-[44px] items-center gap-1.5 px-1 text-[14px] font-semibold tracking-[-0.016em] text-[#1d1d1f] active:opacity-60 md:mr-0"
             >
-              <SlidersHorizontal className="w-4 h-4" />
-              Filtrar
-              {(selectedSizes.length > 0 || selectedBrand) && (
-                <span className="ml-1 px-1.5 py-0.5 rounded-full bg-white/20 text-xs">
-                  {selectedSizes.length + (selectedBrand ? 1 : 0)}
-                </span>
-              )}
+              <SlidersHorizontal className="h-4 w-4" aria-hidden />
+              Filtrar por talle{filtersOn > 0 && ` (${filtersOn})`}
             </button>
           )}
-
-          {/* Active filters — limpiar */}
-          {(selectedSizes.length > 0 || selectedBrand) && (
-            <button
-              onClick={() => { setSelectedSizes([]); setSelectedBrand(''); }}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm text-red-600 bg-red-50 hover:bg-red-100 transition-colors"
-            >
-              <X className="w-4 h-4" />
-              Limpiar
-            </button>
-          )}
-        </div>
-        
-        {/* Grid toggle */}
-        <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl">
-          <button
-            onClick={() => setGridSize('normal')}
-            className={cn(
-              "p-2 rounded-lg transition-colors",
-              gridSize === 'normal' ? "bg-white shadow-sm text-gray-900" : "text-gray-500 hover:text-gray-700"
-            )}
-            aria-label="Grid normal"
-          >
-            <Grid3X3 className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => setGridSize('large')}
-            className={cn(
-              "p-2 rounded-lg transition-colors",
-              gridSize === 'large' ? "bg-white shadow-sm text-gray-900" : "text-gray-500 hover:text-gray-700"
-            )}
-            aria-label="Grid grande"
-          >
-            <LayoutGrid className="w-4 h-4" />
-          </button>
+          {/* Con cuatro columnas se puede pasar a tres, más grandes. En el celular no
+              cambiaba casi nada y ocupaba un renglón arriba de los productos */}
+          <div className="hidden items-center gap-1 rounded-full bg-gray-100 p-1 xl:flex">
+            {([['normal', 'Cuatro por fila', Grid3X3], ['large', 'Tres por fila', LayoutGrid]] as const).map(([value, label, Icon]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setGridSize(value)}
+                aria-pressed={gridSize === value}
+                aria-label={label}
+                className={cn(
+                  'rounded-full p-2 transition-colors duration-150',
+                  gridSize === value ? 'bg-white text-gray-900' : 'text-gray-600 hover:text-gray-700'
+                )}
+              >
+                <Icon className="h-4 w-4" aria-hidden />
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Filters panel */}
-      {showFilters && filterOptions !== 'ready' && (
-        <p className="t-caption text-gray-500" role="status">Cargando filtros…</p>
-      )}
-      {showFilters && (availableSizes.length > 0 || availableBrands.length > 0) && (
-        <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 animate-fadeIn space-y-4">
+      {/* Filtros */}
+      {showFilters && (
+        <div id="catalog-filters" className="mb-5 space-y-5 rounded-[20px] bg-parchment p-4 animate-fadeIn md:p-6">
+          {filterOptions !== 'ready' && <p className="t-caption text-gray-600" role="status">Cargando talles…</p>}
+          {filterOptions === 'ready' && availableSizes.length === 0 && availableBrands.length === 0 && (
+            <p className="t-caption text-gray-600">No hay talles para filtrar en esta sección.</p>
+          )}
           {availableSizes.length > 0 && (
             <div>
-              <p className="text-sm font-medium text-gray-700 mb-3">Talle</p>
+              <p className="t-strong mb-2.5 text-[15px] text-gray-900">Talle</p>
               <div className="flex flex-wrap gap-2">
-                {availableSizes.map(({ size }) => {
-                  const isActive = selectedSizes.includes(size);
-                  return (
-                    <button
-                      key={size}
-                      className={cn(
-                        "min-w-[3rem] px-4 py-2.5 rounded-xl text-sm font-medium transition",
-                        isActive
-                          ? "bg-gray-900 text-white shadow-md scale-105"
-                          : "bg-white text-gray-700 hover:bg-gray-100 border border-gray-200"
-                      )}
-                      onClick={() =>
-                        setSelectedSizes((prev) =>
-                          prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]
-                        )
-                      }
-                    >
-                      {size}
-                    </button>
-                  );
-                })}
+                {availableSizes.map(({ size }) => (
+                  <button
+                    key={size}
+                    type="button"
+                    aria-pressed={selectedSizes.includes(size)}
+                    className="pill-apple min-w-[52px] !px-3.5 tabular-nums"
+                    onClick={() => setSelectedSizes((prev) => (prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]))}
+                  >
+                    {size}
+                  </button>
+                ))}
               </div>
             </div>
           )}
-
           {availableBrands.length > 0 && (
             <div>
-              <p className="text-sm font-medium text-gray-700 mb-3">Marca</p>
+              <p className="t-strong mb-2.5 text-[15px] text-gray-900">Marca</p>
               <div className="flex flex-wrap gap-2">
                 {availableBrands.map((b) => (
                   <button
                     key={b.id}
-                    className={cn(
-                      "px-4 py-2.5 rounded-xl text-sm font-medium transition",
-                      selectedBrand === b.slug
-                        ? "bg-gray-900 text-white shadow-md scale-105"
-                        : "bg-white text-gray-700 hover:bg-gray-100 border border-gray-200"
-                    )}
-                    onClick={() => setSelectedBrand(prev => prev === b.slug ? '' : b.slug)}
+                    type="button"
+                    aria-pressed={selectedBrand === b.slug}
+                    className="pill-apple"
+                    onClick={() => setSelectedBrand((prev) => (prev === b.slug ? '' : b.slug))}
                   >
                     {b.name}
                   </button>
@@ -430,62 +385,50 @@ export function ProductsClient({
         </div>
       )}
 
-      {/* Loading state — skeleton con la silueta real del grid */}
-      {loading && products.length === 0 && (
-        <ProductGridSkeleton count={8} large={gridSize === 'large'} />
-      )}
-      
-      {/* Empty state */}
+      {/* Cargando: la silueta real de la grilla */}
+      {loading && products.length === 0 && <ProductGridSkeleton count={8} large={gridSize === 'large'} />}
+
+      {/* Sin resultados: siempre con una salida */}
       {!loading && products.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center mb-4">
-            <span className="text-4xl">🔍</span>
-          </div>
-          <h3 className="t-tagline text-gray-900 mb-2">No encontramos productos</h3>
-          <p className="text-gray-500 max-w-md">
-            Intenta ajustar los filtros o buscar con otros términos
+        <div className="py-14 text-center md:py-20">
+          <h2 className="t-tagline text-gray-900">{dq ? 'No encontramos nada con esa búsqueda' : 'No hay productos con estos filtros'}</h2>
+          <p className="t-body mx-auto mt-2 max-w-[34ch] text-gray-600">
+            {dq ? 'Probá con la marca, el modelo o el talle. Si no está, lo podés encargar.' : 'Probá con otro talle o mirá todo el catálogo.'}
           </p>
-          {(selectedSizes.length > 0 || selectedBrand) && (
-            <button
-              onClick={() => { setSelectedSizes([]); setSelectedBrand(''); }}
-              className="mt-4 px-5 py-2.5 rounded-full bg-pricing text-white text-sm font-normal hover:bg-pricing-hover active:scale-[0.98] transition"
-            >
-              Limpiar filtros
-            </button>
-          )}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            {filtersOn > 0 ? (
+              <button type="button" onClick={clearFilters} className="btn-apple">
+                Limpiar filtros
+              </button>
+            ) : (
+              <Link prefetch={false} href="/productos" className="btn-apple">
+                Ver todo el catálogo
+              </Link>
+            )}
+            {dq && (
+              <Link prefetch={false} href="/encargos" className="btn-apple-ghost">
+                Hacer un encargo
+              </Link>
+            )}
+          </div>
         </div>
       )}
 
-      {/* Products grid */}
-      <div className={cn(
-        "grid gap-x-6 gap-y-10 md:gap-x-8 md:gap-y-14",
-        gridSize === 'large'
-          ? "grid-cols-2 md:grid-cols-3"
-          : "grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
-      )}>
+      <div className={cn('product-grid', gridSize === 'large' && 'product-grid--large')}>
         {products.map((p, idx) => (
-          <div key={p.id} data-reveal="card">
-            <ProductCard product={p} size={gridSize} priority={idx < 2} />
-          </div>
+          <Fragment key={p.id}>
+            <div data-reveal="card">
+              <ProductCard product={p} size={gridSize} priority={idx < 2} />
+            </div>
+            {idx === 5 && <CampaignBand products={products.length} />}
+          </Fragment>
         ))}
       </div>
 
-      {/* Load more */}
       {hasMore && (
-        <div className="flex justify-center pt-8">
-          <button
-            className="flex items-center gap-2 rounded-full bg-pricing text-white px-8 py-3.5 text-sm font-normal hover:bg-pricing-hover transition disabled:opacity-60 disabled:cursor-not-allowed disabled:"
-            disabled={loading}
-            onClick={() => load(false)}
-          >
-            {loading ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                Cargando...
-              </>
-            ) : (
-              'Cargar más productos'
-            )}
+        <div className="flex justify-center pt-10">
+          <button type="button" className="btn-apple min-w-[220px] disabled:opacity-60" disabled={loading} onClick={() => load(false)}>
+            {loading ? 'Cargando…' : 'Ver más productos'}
           </button>
         </div>
       )}

@@ -136,7 +136,7 @@ export function Reviews({
           >
             {shownStats.map((s, i) => (
               <div key={`${s.value}-${i}`} data-reveal="" className="flex flex-col-reverse justify-end items-center gap-1.5">
-                <dt className="t-caption text-[#86868b] max-w-[22ch]">{s.label}</dt>
+                <dt className="t-caption text-[#a1a1a6] max-w-[22ch]">{s.label}</dt>
                 <dd className="text-[34px] md:text-[48px] leading-none font-semibold tracking-[-0.02em] text-white">
                   <CountUp value={s.value} />
                 </dd>
@@ -147,7 +147,7 @@ export function Reviews({
 
         {/* Entra el carrusel entero: tarjeta por tarjeta, las de costado aparecían
             de a una recién al deslizar y se sentía lento */}
-        <div data-reveal="" className="overflow-hidden -mx-[22px] px-[22px] md:-mx-10 md:px-10" ref={emblaRef}>
+        <div data-reveal="" className="overflow-hidden -mx-4 px-4 md:-mx-10 md:px-10" ref={emblaRef}>
           <div className="flex -ml-4 md:-ml-5">
             {reviews.map((r) => (
               <div
@@ -159,7 +159,7 @@ export function Reviews({
                   <blockquote className="t-body text-[#f5f5f7] flex-1">
                     “{r.text.trim().replace(/^["“”«»\s]+|["“”«»\s]+$/g, '')}”
                   </blockquote>
-                  <figcaption className="t-caption text-[#86868b]">{r.name}</figcaption>
+                  <figcaption className="t-caption text-[#a1a1a6]">{r.name}</figcaption>
                 </figure>
               </div>
             ))}

@@ -41,6 +41,9 @@ interface DecidirClient {
   createToken(form: HTMLFormElement, cb: (status: number, response: any) => void): void;
 }
 
+/** El total exacto que se cobra: con centavos solo si los hay («$ 82.750», «$ 82.750,40») */
+const exactArs = (n: number) => (Math.round(n * 100) % 100 === 0 ? formatARS(n) : formatCurrency(n));
+
 export interface CardToken {
   token: string;
   bin: string;
@@ -260,13 +263,13 @@ export function CardPayment({
   return (
     <form ref={formRef} onSubmit={submit} noValidate className="space-y-5">
       {config.sandbox && (
-        <p className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-[13px] text-gray-600">
+        <p className="rounded-[16px] bg-parchment px-4 py-3 text-[14px] leading-[1.4] text-gray-700">
           Modo de prueba de Payway: no se cobra nada. Tarjeta de prueba 4507 9900 0000 4905.
         </p>
       )}
 
       <div>
-        <label htmlFor={`${formId}-cuotas`} className="mb-1.5 block text-sm font-black text-gray-900">
+        <label htmlFor={`${formId}-cuotas`} className="field-label">
           ¿En cuántas cuotas?
         </label>
         <div className="relative">
@@ -275,7 +278,7 @@ export function CardPayment({
             value={installments}
             disabled={busy}
             onChange={(e) => onInstallmentsChange(Number(e.target.value) as CardInstallments)}
-            className="w-full appearance-none rounded-md border border-gray-200 bg-white py-3 pl-4 pr-10 text-[16px] text-gray-900 transition-colors focus:border-primary focus:outline-none disabled:opacity-60"
+            className="field appearance-none truncate !pr-10 disabled:opacity-60"
           >
             {CARD_INSTALLMENTS.map((n) => (
               <option key={n} value={n}>
@@ -283,15 +286,15 @@ export function CardPayment({
               </option>
             ))}
           </select>
-          <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden />
+          <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-600" aria-hidden />
         </div>
-        <p className={cn('mt-2 text-[13px] text-gray-600', !rateReady && 'invisible')}>
-          Total con tarjeta <span className="font-semibold text-gray-900">{formatCurrency(total)}</span>
-          {surcharge ? ` · incluye ${surcharge} de recargo` : installments === 3 && promoOn ? ' · promo sin interés' : ' · sin recargo'}
+        <p className={cn('mt-2 text-[14px] tracking-[-0.016em] text-gray-600 tabular-nums', !rateReady && 'invisible')}>
+          Total con tarjeta <span className="font-semibold text-gray-900">{exactArs(total)}</span>
+          {surcharge ? `, incluye ${surcharge} de recargo` : installments === 3 && promoOn ? ', sin interés' : ', sin recargo'}
         </p>
       </div>
 
-      <div className="space-y-1">
+      <div className="space-y-4">
         <CardField
           label="Número de la tarjeta"
           value={number}
@@ -305,7 +308,7 @@ export function CardPayment({
           placeholder="0000 0000 0000 0000"
           trailing={brand ? CARD_BRAND_LABEL[brand] : undefined}
         />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 items-start gap-3">
           <CardField
             label="Vencimiento"
             value={expiry}
@@ -356,9 +359,9 @@ export function CardPayment({
 
       {/* Dirección de facturación: la pide el control de fraude de Payway */}
       <fieldset className="space-y-3">
-        <legend className="text-sm font-black text-gray-900">Dirección de facturación</legend>
+        <legend className="field-label !mb-0">Dirección de facturación</legend>
         {shippingUsable ? (
-          <div className="overflow-hidden rounded-xl border border-gray-200">
+          <div className="overflow-hidden rounded-[14px] shadow-[inset_0_0_0_1px_#c7c7cc]">
             {[
               { same: true, label: 'Igual que la dirección de envío' },
               { same: false, label: 'Usar otra dirección' },
@@ -367,8 +370,7 @@ export function CardPayment({
                 key={String(o.same)}
                 className={cn(
                   'flex min-h-[52px] cursor-pointer items-center gap-3 px-4 text-[15px] text-gray-900',
-                  i > 0 && 'border-t border-gray-200',
-                  sameAsShipping === o.same && 'bg-gray-50'
+                  i > 0 && 'border-t border-[#c7c7cc]'
                 )}
               >
                 <input
@@ -384,10 +386,10 @@ export function CardPayment({
             ))}
           </div>
         ) : (
-          <p className="text-[13px] text-gray-500">La del resumen de tu tarjeta. La pide el banco para validar el pago.</p>
+          <p className="text-[14px] leading-[1.4] text-gray-600">La del resumen de tu tarjeta. La pide el banco para validar el pago.</p>
         )}
         {needsBilling && (
-          <div className="space-y-1">
+          <div className="space-y-4 pt-1">
             <CardField
               label="Calle y número"
               value={billing.street}
@@ -398,7 +400,7 @@ export function CardPayment({
               error={errors.street}
               autoComplete="billing street-address"
             />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 items-start gap-3">
               <CardField
                 label="Código postal"
                 value={billing.postalCode}
@@ -443,16 +445,16 @@ export function CardPayment({
       <input type="hidden" data-decidir="card_holder_doc_number" value={doc.replace(/\D/g, '')} readOnly />
 
       {message && (
-        <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" aria-hidden />
-          <p className="text-sm font-bold text-red-600">{message}</p>
+        <div role="alert" className="flex items-start gap-2.5 rounded-[16px] bg-red-50 px-4 py-3.5">
+          <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-red-600" aria-hidden />
+          <p className="text-[15px] leading-[1.4] text-red-700">{message}</p>
         </div>
       )}
 
       <button
         type="submit"
         disabled={busy || sdkState === 'loading'}
-        className="flex w-full items-center justify-center gap-2 rounded-full bg-pricing py-4 text-sm font-normal text-white transition-colors hover:bg-pricing-hover disabled:cursor-not-allowed disabled:opacity-50"
+        className="btn-apple min-h-[52px] w-full disabled:cursor-not-allowed disabled:opacity-50"
       >
         {busy ? (
           <>
@@ -463,14 +465,14 @@ export function CardPayment({
           <>
             <Lock className="h-4 w-4" aria-hidden />
             <span className={cn(!rateReady && 'invisible')}>
-              Pagar {formatCurrency(total)}
+              Pagar {exactArs(total)}
               {installments > 1 ? ` en ${installments} cuotas` : ''}
             </span>
           </>
         )}
       </button>
 
-      <p className="flex items-start gap-2 text-[12px] text-gray-500">
+      <p className="flex items-start gap-2 text-[13px] leading-[1.4] text-gray-600">
         <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
         Los datos de la tarjeta van directo a Payway. Tkicks no los ve ni los guarda.
       </p>
@@ -505,7 +507,7 @@ function CardField({
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-[13px] font-semibold text-gray-600">
+      <label htmlFor={id} className="field-label">
         {label}
       </label>
       <div className="relative">
@@ -520,11 +522,7 @@ function CardField({
           placeholder={placeholder}
           autoCorrect="off"
           spellCheck={false}
-          className={cn(
-            'w-full rounded-md border bg-white px-4 py-3 text-[17px] text-gray-900 placeholder:text-gray-400 transition-colors focus:outline-none',
-            trailing && 'pr-24',
-            error ? 'border-red-500' : 'border-gray-200 focus:border-primary'
-          )}
+          className={cn('field tabular-nums', trailing && '!pr-28')}
         />
         {trailing && (
           <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-[13px] font-semibold text-gray-600">
@@ -532,9 +530,11 @@ function CardField({
           </span>
         )}
       </div>
-      <p id={`${id}-error`} className={cn('mt-1 min-h-[1rem] text-xs text-red-600', !error && 'invisible')}>
-        {error || ' '}
-      </p>
+      {error && (
+        <p id={`${id}-error`} className="field-error">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -556,7 +556,7 @@ export function ProvinceSelect({
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-[13px] font-semibold text-gray-600">
+      <label htmlFor={id} className="field-label">
         {label}
       </label>
       <div className="relative">
@@ -567,11 +567,7 @@ export function ProvinceSelect({
         aria-invalid={!!error}
         aria-describedby={error ? `${id}-error` : undefined}
         autoComplete={autoComplete}
-        className={cn(
-          'w-full appearance-none rounded-md border bg-white py-3 pl-4 pr-10 text-[17px] transition-colors focus:outline-none',
-          canonicalProvince(value) ? 'text-gray-900' : 'text-gray-400',
-          error ? 'border-red-500' : 'border-gray-200 focus:border-primary'
-        )}
+        className={cn('field appearance-none !pr-10', !canonicalProvince(value) && '!text-[#6e6e73]')}
       >
         <option value="" disabled>
           Elegí la provincia
@@ -582,11 +578,13 @@ export function ProvinceSelect({
           </option>
         ))}
       </select>
-      <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden />
+      <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-600" aria-hidden />
       </div>
-      <p id={`${id}-error`} className={cn('mt-1 min-h-[1rem] text-xs text-red-600', !error && 'invisible')}>
-        {error || ' '}
-      </p>
+      {error && (
+        <p id={`${id}-error`} className="field-error">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

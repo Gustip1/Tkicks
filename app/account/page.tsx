@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { ChevronRight } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { createBrowserClient } from '@/lib/supabase/client';
 
@@ -42,8 +43,9 @@ export default function AccountPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-2xl p-4">
-        <p className="text-sm text-gray-400 font-bold">Cargando...</p>
+      <div className="mx-auto max-w-2xl py-6 md:py-10" aria-busy="true" aria-label="Cargando tu cuenta">
+        <h1 className="t-display text-gray-900">Mi cuenta</h1>
+        <div className="skeleton mt-6 h-[180px] rounded-[20px]" />
       </div>
     );
   }
@@ -51,56 +53,40 @@ export default function AccountPage() {
   if (!user) return null;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 p-4">
-      <div className="flex items-center justify-between">
-        <h1 className="t-display text-gray-900">Mi cuenta</h1>
-        <button
-          onClick={handleLogout}
-          className="rounded-lg bg-gray-100 border border-gray-200 px-3 py-1.5 text-sm text-gray-900 font-bold hover:bg-gray-200 transition-colors"
-        >
-          Cerrar sesión
-        </button>
-      </div>
+    <div className="mx-auto max-w-2xl py-6 md:py-10">
+      <h1 className="t-display text-gray-900">Mi cuenta</h1>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <h2 className="t-section text-gray-900">Información personal</h2>
-          <div className="mt-3 space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-gray-500">Nombre:</span>
-              <span className="text-gray-900 font-bold">{profile?.display_name || 'No especificado'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Email:</span>
-              <span className="text-gray-900 font-bold">{user.email}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Registrado:</span>
-              <span className="text-gray-900 font-bold">
-                {new Date(profile?.created_at || user.created_at).toLocaleDateString()}
-              </span>
-            </div>
+      <dl className="mt-6 divide-y divide-[#d6d6d6] rounded-[20px] bg-parchment px-5 text-[15px] tracking-[-0.016em]">
+        {[
+          { label: 'Nombre', value: profile?.display_name || 'Sin cargar' },
+          { label: 'Email', value: user.email },
+          { label: 'Cliente desde', value: new Date(profile?.created_at || user.created_at).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' }) },
+        ].map(({ label, value }) => (
+          <div key={label} className="flex items-baseline justify-between gap-4 py-3.5">
+            <dt className="text-gray-600">{label}</dt>
+            <dd className="min-w-0 break-all text-right font-semibold text-gray-900">{value}</dd>
           </div>
-        </div>
+        ))}
+      </dl>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <h2 className="t-section text-gray-900">Acciones rápidas</h2>
-          <div className="mt-3 space-y-2">
-            <Link
-              href="/orders"
-              className="block rounded-lg bg-gray-50 border border-gray-200 px-3 py-2.5 text-sm text-gray-900 font-bold hover:bg-gray-100 transition-colors"
-            >
-              Ver mis pedidos
+      <ul className="mt-6 divide-y divide-[#d6d6d6] border-y border-[#d6d6d6]">
+        {[
+          { href: '/orders', label: 'Mis pedidos' },
+          { href: '/track', label: 'Seguir un pedido' },
+          { href: '/favoritos', label: 'Mis favoritos' },
+        ].map((l) => (
+          <li key={l.href}>
+            <Link href={l.href} className="flex min-h-[56px] items-center justify-between t-body text-gray-900 active:opacity-60">
+              {l.label}
+              <ChevronRight className="h-4 w-4 text-gray-600" aria-hidden />
             </Link>
-            <Link
-              href="/track"
-              className="block rounded-lg bg-gray-50 border border-gray-200 px-3 py-2.5 text-sm text-gray-900 font-bold hover:bg-gray-100 transition-colors"
-            >
-              Seguir pedido
-            </Link>
-          </div>
-        </div>
-      </div>
+          </li>
+        ))}
+      </ul>
+
+      <button type="button" onClick={handleLogout} className="mt-4 min-h-[44px] t-body text-primary active:opacity-60">
+        Cerrar sesión
+      </button>
     </div>
   );
 }

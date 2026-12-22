@@ -7,7 +7,7 @@ import { useCartStore } from '@/store/cart';
 import { useUIStore } from '@/store/ui';
 import { trackEvent } from '@/lib/analytics/track';
 import { haptic } from '@/lib/haptics';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, sizeName } from '@/lib/utils';
 import { useDolarRate } from '@/components/DolarRateProvider';
 import { GarmentIcon } from '@/components/pdp/GarmentDiagram';
 import { SizeGuide } from '@/components/pdp/SizeGuide';
@@ -142,18 +142,26 @@ export function AddToCart({
     <div className="space-y-4 md:space-y-5">
       {/* Selector de talla */}
       <div>
-        <label className="block text-xs md:text-sm font-black text-gray-900 mb-2 md:mb-3 ">
-          Elegí tu talle
-        </label>
-        <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 md:gap-3">
+        <div className="mb-3 flex items-baseline justify-between gap-4">
+          <p id="talle-label" className="t-tagline text-gray-900">
+            {variants.length === 1 ? 'Talle' : 'Elegí tu talle'}
+          </p>
+          {size && selectedVariant && (
+            <p className="t-caption text-gray-600">
+              {maxQty > 0 ? (maxQty === 1 ? 'Última unidad' : `${maxQty} unidades disponibles`) : 'Sin stock'}
+            </p>
+          )}
+        </div>
+        <div role="group" aria-labelledby="talle-label" className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-2">
           {variants.map((v) => (
             <button
               key={v.id}
               type="button"
               onClick={() => chooseSize(size === v.size ? '' : v.size)}
               disabled={v.stock <= 0}
+              aria-pressed={size === v.size}
               className={`
-                relative min-h-[44px] py-3 px-2 md:px-3 rounded-md border text-[15px] transition-[box-shadow,border-color,color] duration-150
+                relative min-h-[52px] py-2 px-2 rounded-[14px] border text-[17px] leading-tight transition-[transform,box-shadow,border-color,color] duration-150 active:scale-[0.97]
                 ${size === v.size
                   ? 'border-transparent bg-white text-gray-900 font-semibold ring-2 ring-primary-hover'
                   : v.stock > 0
@@ -162,26 +170,21 @@ export function AddToCart({
                 }
               `}
             >
-              {v.size}
+              {sizeName(v.size)}
               {/* Zapatillas: el talle argentino a la vista, sin abrir nada */}
               {sneakerSizes.has(v.size) && (
-                <span className={`mt-0.5 block text-[11px] leading-none font-normal tabular-nums ${v.stock > 0 ? 'text-gray-500' : 'text-gray-300'}`}>
+                <span className={`mt-0.5 block text-[11px] leading-none font-normal tabular-nums ${v.stock > 0 ? 'text-gray-600' : 'text-gray-300'}`}>
                   ARG {formatSize(sneakerSizes.get(v.size)!.arg)}
                 </span>
               )}
               {v.stock <= 0 && (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-full h-0.5 bg-gray-300 rotate-45" />
-                </div>
+                <span aria-hidden className="absolute inset-0 overflow-hidden rounded-[14px]">
+                  <span className="absolute left-1/2 top-1/2 h-px w-[140%] -translate-x-1/2 -rotate-[32deg] bg-gray-300" />
+                </span>
               )}
             </button>
           ))}
         </div>
-        {size && selectedVariant && (
-          <p className="mt-2 text-xs text-gray-400 font-bold">
-            {maxQty > 0 ? maxQty === 1 ? 'Última unidad' : `${maxQty} unidades disponibles` : 'Sin stock'}
-          </p>
-        )}
         {/* Medidas del talle y acceso a la guía completa */}
         {showGuide && guide && kind && (
           <button
@@ -240,7 +243,7 @@ export function AddToCart({
             setSizeRequestOpen(true);
             trackEvent('size_request_open', 'contact', { slug: product.slug });
           }}
-          className="mt-2.5 inline-block min-h-[32px] text-left t-caption text-primary"
+          className="hit-44 mt-2.5 inline-block min-h-[32px] text-left t-caption text-primary"
         >
           {allSoldOut ? 'Se agotó. ¿Lo querés? Te lo conseguimos ›' : '¿No está tu talle? Te lo conseguimos ›'}
         </button>
@@ -249,9 +252,7 @@ export function AddToCart({
       {/* Selector de cantidad: solo si de ese talle hay más de una unidad */}
       {maxQty > 1 && (
       <div>
-        <label className="block text-xs md:text-sm font-black text-gray-900 mb-2 md:mb-3 ">
-          Cantidad
-        </label>
+        <p className="mb-3 t-tagline text-gray-900">Cantidad</p>
         <div className="flex items-center gap-2 md:gap-3">
           <button
             type="button"
@@ -263,7 +264,8 @@ export function AddToCart({
             <span className="text-base md:text-lg">−</span>
           </button>
           <input
-            className="w-16 h-11 text-center rounded-md border border-gray-200 bg-white text-gray-900 text-[17px] focus:outline-none focus:border-primary"
+            aria-label="Cantidad"
+            className="w-16 h-11 text-center rounded-[14px] border border-gray-200 bg-white text-gray-900 text-[17px] focus:outline-none focus:border-primary"
             type="number"
             inputMode="numeric"
             pattern="[0-9]*"
@@ -294,7 +296,7 @@ export function AddToCart({
       <Button
         onClick={handleAdd}
         disabled={!size || maxQty <= 0 || qty < 1 || qty > maxQty}
-        className="relative w-full py-3 md:py-4 text-sm md:text-base font-black shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
+        className="relative w-full min-h-[52px] text-[17px] disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {!size ? 'Elegí tu talle' : maxQty <= 0 ? 'Sin stock' : 'Agregar al carrito'}
         {/* Vibración en iPhone al agregar (en Android la da haptic()) */}
@@ -310,12 +312,12 @@ export function AddToCart({
           trackEvent('whatsapp_click', 'contact', { slug: product.slug, size: size || null, source: 'pdp' });
           markWhatsAppIntent({ source: 'pdp', productSlug: product.slug, productTitle: product.title, size: size || null });
         }}
-        className="flex items-center justify-center gap-3 w-full py-3 rounded-full border border-gray-200 text-gray-900 font-normal text-[17px] hover:bg-gray-100 transition-colors duration-200"
+        className="flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-full border border-[#86868b] text-[17px] tracking-[-0.022em] text-gray-900 transition-[transform,background-color] duration-150 hover:bg-gray-100 active:scale-[0.98]"
       >
         <svg className="w-5 h-5 shrink-0" fill="currentColor" viewBox="0 0 24 24">
           <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
         </svg>
-        {size ? `Preguntar por el talle ${size}` : 'Preguntar por WhatsApp'}
+        {size ? `Preguntar por el talle ${sizeName(size)}` : 'Preguntar por WhatsApp'}
       </a>
 
       {/* Talle que no está: queda guardado con el teléfono, no depende de WhatsApp */}

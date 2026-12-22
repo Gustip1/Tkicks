@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { ChevronLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { createBrowserClient } from '@/lib/supabase/client';
 
@@ -18,14 +19,14 @@ interface Order {
 }
 
 const statusLabels = {
-  draft: 'Borrador',
+  draft: 'Pendiente de pago',
   paid: 'Pagado',
   fulfilled: 'Entregado',
   cancelled: 'Cancelado'
 };
 
 const fulfillmentLabels = {
-  pickup: 'Retiro en tienda',
+  pickup: 'Retiro en el showroom',
   shipping: 'Envío a domicilio'
 };
 
@@ -55,8 +56,12 @@ export default function OrdersPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-4xl p-4">
-        <p className="text-sm text-gray-400 font-bold">Cargando pedidos...</p>
+      <div className="mx-auto max-w-2xl py-6 md:py-10" aria-busy="true" aria-label="Cargando tus pedidos">
+        <h1 className="t-display text-gray-900">Mis pedidos</h1>
+        <div className="mt-6 space-y-2.5">
+          <div className="skeleton h-[112px] rounded-[20px]" />
+          <div className="skeleton h-[112px] rounded-[20px]" />
+        </div>
       </div>
     );
   }
@@ -64,69 +69,41 @@ export default function OrdersPage() {
   if (!user) return null;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4">
-      <div className="flex items-center justify-between">
-        <h1 className="t-display text-gray-900">Mis pedidos</h1>
-        <Link
-          href="/account"
-          className="rounded-lg bg-gray-100 border border-gray-200 px-3 py-1.5 text-sm text-gray-900 font-bold hover:bg-gray-200 transition-colors"
-        >
-          Volver a mi cuenta
-        </Link>
-      </div>
+    <div className="mx-auto max-w-2xl py-6 md:py-10">
+      <Link href="/account" className="-ml-1 inline-flex min-h-[44px] items-center gap-0.5 text-[15px] tracking-[-0.016em] text-primary active:opacity-60">
+        <ChevronLeft className="h-4 w-4" aria-hidden /> Mi cuenta
+      </Link>
+      <h1 className="t-display text-gray-900">Mis pedidos</h1>
 
       {orders.length === 0 ? (
-        <div className="rounded-xl border border-gray-200 bg-gray-50 p-6 text-center">
-          <p className="text-gray-500 font-bold">No tienes pedidos aún.</p>
-          <Link
-            href="/productos"
-            className="mt-3 inline-block rounded-full bg-pricing px-4 py-2 text-sm font-normal text-white hover:bg-pricing-hover transition-colors"
-          >
-            Explorar productos
+        <div className="mt-6 rounded-[22px] bg-parchment px-6 py-10 text-center">
+          <p className="t-tagline text-gray-900">Todavía no tenés pedidos</p>
+          <Link href="/productos" className="btn-apple mt-5">
+            Ver catálogo
           </Link>
         </div>
       ) : (
-        <div className="space-y-4">
+        <ul className="mt-6 space-y-2.5">
           {orders.map((order) => (
-            <div key={order.id} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="flex items-center gap-3">
-                    <h3 className="t-strong text-gray-900">
-                      {order.order_number || `Pedido #${order.id.slice(0, 8)}`}
-                    </h3>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-bold ${
-                        order.status === 'paid'
-                          ? 'bg-green-50 text-green-700 border border-green-200'
-                          : order.status === 'fulfilled'
-                          ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                          : order.status === 'cancelled'
-                          ? 'bg-red-50 text-red-600 border border-red-200'
-                          : 'bg-gray-100 text-gray-600 border border-gray-200'
-                      }`}
-                    >
-                      {statusLabels[order.status]}
-                    </span>
-                  </div>
-                  <div className="mt-2 space-y-1 text-sm text-gray-500">
-                    <p>Modalidad: {fulfillmentLabels[order.fulfillment]}</p>
-                    <p>Total: ${order.total.toFixed(2)}</p>
-                    <p>Fecha: {new Date(order.created_at).toLocaleDateString()}</p>
-                  </div>
-                </div>
+            <li key={order.id} className="rounded-[20px] bg-parchment p-5 text-[15px] tracking-[-0.016em]">
+              <div className="flex items-baseline justify-between gap-4">
+                <h2 className="t-strong text-gray-900">{order.order_number || `Pedido ${order.id.slice(0, 8)}`}</h2>
+                <span className={order.status === 'cancelled' ? 'font-semibold text-red-600' : 'font-semibold text-gray-900'}>{statusLabels[order.status]}</span>
+              </div>
+              <p className="mt-1.5 text-gray-600">
+                {new Date(order.created_at).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })}, {fulfillmentLabels[order.fulfillment].toLowerCase()}
+              </p>
+              <div className="mt-2.5 flex items-center justify-between gap-4">
+                <p className="font-semibold text-gray-900 tabular-nums">${order.total.toFixed(2)} USD</p>
                 {order.order_number && (
-                  <Link
-                    href={`/track?order=${order.order_number}&email=${order.email}`}
-                    className="rounded-lg bg-gray-100 border border-gray-200 px-3 py-1.5 text-xs text-gray-900 font-bold hover:bg-gray-200 transition-colors"
-                  >
+                  <Link href={`/track?order=${encodeURIComponent(order.order_number)}&email=${encodeURIComponent(order.email ?? '')}`} className="link-apple min-h-[44px] items-center">
                     Seguir
                   </Link>
                 )}
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );

@@ -237,13 +237,13 @@ export function Sheet({
               'absolute z-10 items-center justify-center rounded-full transition-[transform,background-color,color] duration-150 active:scale-95',
               // En el popup centrado la X también va en el celular, con zona de toque de 44px
               centered ? 'right-2 top-2 inline-flex h-11 w-11 sm:right-3 sm:top-3 sm:h-8 sm:w-8' : 'right-3 top-3 hidden h-8 w-8 sm:inline-flex',
-              !centered && (tone === 'dark' ? 'bg-white/10 text-white/70 hover:bg-white/20 hover:text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200 hover:text-gray-900')
+              !centered && (tone === 'dark' ? 'bg-white/10 text-white/70 hover:bg-white/20 hover:text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900')
             )}
           >
             <span
               className={cn(
                 'flex h-8 w-8 items-center justify-center rounded-full',
-                centered && (closeClassName ?? (tone === 'dark' ? 'bg-white/10 text-white/70' : 'bg-gray-100 text-gray-500'))
+                centered && (closeClassName ?? (tone === 'dark' ? 'bg-white/10 text-white/70' : 'bg-gray-100 text-gray-600'))
               )}
             >
               <X className="h-4 w-4" aria-hidden />

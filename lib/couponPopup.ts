@@ -94,8 +94,6 @@ export interface CouponPopupPublic {
   text: string;
   delaySeconds: number;
   conditions: string[];
-  /** Foto del popup: la portada de zapatillas de la home (o la primera que haya) */
-  image?: string | null;
 }
 
 /** Palabras que conservan su forma aunque el resto pase a minúsculas */
@@ -121,13 +119,6 @@ export function calmCase(text: string): string {
   let out = text.toLocaleLowerCase('es-AR').replace(/(^|[.!?¡¿]\s*)(\p{L})/gu, (_, pre: string, ch: string) => pre + ch.toLocaleUpperCase('es-AR'));
   for (const [re, keep] of KEEP_CASE) out = out.replace(re, keep);
   return out;
-}
-
-/** La foto de portada que usa el popup, según lo cargado en Admin → Portada */
-export function popupImage(categories: unknown): string | null {
-  if (!Array.isArray(categories)) return null;
-  const withUrl = categories.filter((c): c is { sub?: string; url: string } => typeof c?.url === 'string' && /^https:\/\//.test(c.url));
-  return (withUrl.find((c) => c.sub === 'sneakers') ?? withUrl[0])?.url ?? null;
 }
 
 export type SubscriberStatus = 'pending' | 'sent' | 'failed' | 'shown';

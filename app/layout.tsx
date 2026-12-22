@@ -9,6 +9,8 @@ import { CartDrawer } from '@/components/cart/CartDrawer';
 import { RouteTransitions } from '@/components/RouteTransitions';
 import { DolarRateProvider } from '@/components/DolarRateProvider';
 import { InstallmentsPromoProvider } from '@/components/InstallmentsPromoProvider';
+import { getInstallmentsPromo } from '@/lib/installmentsPromo';
+import { getPageDollarRate } from '@/lib/pageDollarRate';
 import { ComingSoonProvider } from '@/components/ComingSoonProvider';
 import { ProductViewsProvider } from '@/components/ProductViewsProvider';
 import { AnalyticsProvider } from '@/components/AnalyticsProvider';
@@ -60,7 +62,10 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image' }
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // La promo y el dólar ya vienen en el HTML: los precios en pesos y las cuotas no esperan al JavaScript
+  const [installmentsPromo, dollarRate] = await Promise.all([getInstallmentsPromo(), getPageDollarRate()]);
+
   return (
     <html lang="es" suppressHydrationWarning>
       <body className={cn('min-h-screen bg-white text-gray-900 antialiased font-sans font-normal')}>
@@ -69,9 +74,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {/* Sin la imagen de respaldo para quien no tiene JavaScript: el navegador la pedía
             igual y cada visita le llegaba a Meta dos veces (también las de robots) */}
         
-        <DolarRateProvider>
+        <DolarRateProvider initial={dollarRate}>
           <AccountNoticeProvider>
-          <InstallmentsPromoProvider>
+          <InstallmentsPromoProvider initial={installmentsPromo}>
             <ComingSoonProvider>
             <ProductViewsProvider>
             <AnalyticsProvider>
