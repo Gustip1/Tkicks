@@ -3,18 +3,18 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { useInstallmentsPromo } from '@/components/InstallmentsPromoProvider';
 import { trackEvent } from '@/lib/analytics/track';
-import modelo from '@/public/campana/modelo-buzo.webp';
-import modeloChico from '@/public/campana/modelo-buzo-chico.webp';
-import zapatilla from '@/public/campana/zapatilla.webp';
+import calco from '@/public/marca/logo-calco.svg';
+import calcoFilo from '@/public/marca/logo-calco-filo.svg';
 
 /**
  * El banner de la portada: envío gratis y, mientras la promo esté activa, 3
  * cuotas sin interés. Va pegado a las categorías, sobre la misma franja gris,
  * para que asome en la primera pantalla sin empujarlas.
  *
- * Tarjetas de color pleno con letra enorme y el producto recortado por delante
- * (fotos de portada de la tienda): negro para las cuotas, azul para el envío.
- * Sin la promo queda solo la del envío, más grande.
+ * Tarjetas de color pleno con letra enorme y el logo de Tkicks por delante, como
+ * un calco: negro para las cuotas, azul para el envío. Sin fotos de productos ni
+ * prendas de otras marcas (pedido del dueño, dic 2026: es identidad de marca, no
+ * reventa). Sin la promo queda solo la del envío, más grande.
  */
 export function Campaign() {
   const { active } = useInstallmentsPromo();
@@ -32,18 +32,13 @@ export function Campaign() {
               <span aria-hidden className="campaign-three">
                 3
               </span>
-              {/* En el celular asoma en la primera pantalla y es la foto más grande: va en
-                  tamaño de celular (la mitad de peso) y se pide con la página, sin `lazy` */}
-              <picture>
-                <source media="(max-width: 767px)" srcSet={modeloChico.src} />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={modelo.src} alt="" width={modelo.width} height={modelo.height} decoding="async" className="campaign-model" />
-              </picture>
+              {/* Con filo negro: despega el calco del 3, que también es blanco */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={calcoFilo.src} alt="Tkicks" width={calcoFilo.width} height={calcoFilo.height} decoding="async" className="campaign-logo" />
               <span className="campaign-copy">
                 <span className="campaign-title block">
                   <span className="sr-only">3 </span>
-                  cuotas
-                  <br />
+                  cuotas <br className="hidden lg:block" />
                   sin interés
                 </span>
                 <span className="mt-3 hidden text-[17px] leading-snug text-white/70 lg:block">
@@ -63,7 +58,7 @@ export function Campaign() {
             className={cn('campaign-card campaign-envio', !active && 'campaign-envio--sola')}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={zapatilla.src} alt="" width={zapatilla.width} height={zapatilla.height} loading="lazy" decoding="async" className="campaign-shoe" />
+            <img src={calco.src} alt={active ? '' : 'Tkicks'} width={calco.width} height={calco.height} decoding="async" className="campaign-logo" />
             <span className="campaign-copy">
               <span className="campaign-title block">Envío gratis</span>
               <span className="mt-1.5 block text-[15px] leading-snug text-white md:mt-2 md:text-[19px]">A todo el país</span>
@@ -100,7 +95,7 @@ export function CampaignBand({ products }: { /** Cuántos productos hay en la gr
           </span>
         </p>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={zapatilla.src} alt="" width={zapatilla.width} height={zapatilla.height} loading="lazy" decoding="async" className="campaign-band-shoe" />
+        <img src={calco.src} alt="" width={calco.width} height={calco.height} loading="lazy" decoding="async" className="campaign-band-logo" />
       </div>
     </aside>
   );

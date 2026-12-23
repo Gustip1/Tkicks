@@ -1019,8 +1019,7 @@ html[data-vt="handoff"]::view-transition-new(product-photo) { animation-duration
    Sin relleno al final: no deja un transform que rompa lo fijo de adentro. */
 .step-enter { animation: tk-step-in 260ms var(--ease-out) backwards; }
 /* ── Banner de campaña (components/promo/Campaign.tsx) ──
-   Dos tarjetas de color pleno con la letra enorme y el producto recortado por
-   delante. Las medidas van en cqw (ancho de la propia tarjeta) para que la
+   Dos tarjetas de color pleno con la letra enorme y el logo por delante. Las medidas van en cqw (ancho de la propia tarjeta) para que la
    composición sea la misma en 360, 390 o 430px; antes de cada una va el valor
    en px para navegadores sin unidades de contenedor. */
 .campaign-card {
@@ -1034,51 +1033,51 @@ html[data-vt="handoff"]::view-transition-new(product-photo) { animation-duration
   font-size: 29px; font-size: clamp(26px, 8.4cqw, 34px);
   line-height: 1.04; font-weight: 600; letter-spacing: -0.03em;
 }
-/* 3 cuotas: el número detrás del modelo */
+/* El logo como calco: apenas inclinado, igual en banners y popups */
+.campaign-logo, .campaign-band-logo { position: absolute; max-width: none; height: auto; transform: rotate(-5deg); }
+/* 3 cuotas: el número con el calco pegado encima */
 .campaign-cuotas { height: 316px; height: clamp(292px, 81vw, 350px); overflow: hidden; background: #000; }
 .campaign-three {
   position: absolute; left: 3%; top: calc(18px - 0.15em);
   font-size: 306px; font-size: clamp(280px, 88.5cqw, 340px);
   line-height: 1; font-weight: 700; letter-spacing: -0.06em; color: #fff;
 }
-.campaign-model { position: absolute; right: -12%; top: 18px; width: 70%; max-width: none; height: auto; }
+.campaign-cuotas .campaign-logo { right: 3%; top: 25%; width: 71%; }
 .campaign-cuotas .campaign-copy { position: absolute; left: 20px; bottom: 18px; }
-/* Envío gratis: la zapatilla se asoma por arriba de la tarjeta */
 .campaign-envio { height: 112px; background: #0071e3; }
 .campaign-envio .campaign-copy { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); }
-.campaign-shoe { position: absolute; right: 2.5%; bottom: -5px; width: 34%; max-width: 128px; height: auto; }
+.campaign-envio .campaign-logo { right: 4.5%; top: 50%; width: 38%; transform: translateY(-50%) rotate(-5deg); }
 .campaign-envio--sola { height: 176px; }
-.campaign-envio--sola .campaign-shoe { width: 47%; max-width: 176px; bottom: -6px; }
+.campaign-envio--sola .campaign-logo { width: 46%; }
 
 /* Banner angosto dentro de las grillas del catálogo */
 .campaign-band {
   position: relative; display: flex; align-items: center; min-height: 104px;
-  margin-block: 14px 4px; padding: 18px 124px 18px 20px; border-radius: 20px; background: #000; color: #fff;
+  margin-block: 14px 4px; padding: 18px 136px 18px 20px; border-radius: 20px; background: #000; color: #fff;
 }
-.campaign-band-shoe { position: absolute; right: 8px; bottom: -6px; width: 108px; height: auto; }
+.campaign-band-logo { right: 16px; top: 50%; width: 112px; transform: translateY(-50%) rotate(-5deg); }
 
 @media (min-width: 768px) {
-  .campaign-band { min-height: 168px; margin-block: 24px 0; padding: 28px 300px 28px 44px; border-radius: 28px; }
-  .campaign-band-shoe { right: 48px; bottom: -14px; width: 178px; }
+  .campaign-band { min-height: 168px; margin-block: 24px 0; padding: 28px 320px 28px 44px; border-radius: 28px; }
+  .campaign-band-logo { right: 48px; width: 240px; }
   .campaign-cuotas, .campaign-envio { height: 440px; height: clamp(340px, 32vw, 460px); overflow: hidden; }
-  .campaign-envio .campaign-copy { left: 36px; top: 36px; transform: none; }
+  .campaign-envio .campaign-copy { left: 36px; top: auto; bottom: 32px; transform: none; }
   .campaign-envio .campaign-title { font-size: 40px; font-size: clamp(29px, 8.2cqw, 48px); }
-  .campaign-shoe { right: 0; bottom: -34px; width: 58%; max-width: 340px; }
+  .campaign-envio .campaign-logo { right: 9%; top: 36%; width: 82%; }
   .campaign-envio--sola { height: 320px; }
-  .campaign-envio--sola .campaign-copy { left: 6%; top: 50%; transform: translateY(-50%); }
+  .campaign-envio--sola .campaign-copy { left: 6%; top: 50%; bottom: auto; transform: translateY(-50%); }
   .campaign-envio--sola .campaign-title { font-size: 56px; }
-  .campaign-envio--sola .campaign-shoe { right: 8%; bottom: -70px; width: 320px; max-width: none; }
+  .campaign-envio--sola .campaign-logo { right: 6%; top: 50%; width: 44%; max-width: 520px; }
 }
 /* En tablet la tarjeta de las cuotas mide casi lo mismo que en el celular y
    conserva su composición; recién acá hay lugar para el texto a la derecha */
 @media (min-width: 1024px) {
   .campaign-title { font-size: 40px; font-size: clamp(29px, 6cqw, 48px); }
   .campaign-three { left: 4%; font-size: 540px; font-size: clamp(420px, 40vw, 580px); top: calc(24px - 0.15em); }
-  .campaign-model { right: auto; left: 25%; top: 26px; width: 45%; max-width: 350px; }
-  /* Arriba a la derecha: abajo la manga del modelo llega hasta el texto */
-  .campaign-cuotas .campaign-copy { left: auto; right: 5%; top: 36px; bottom: auto; }
+  .campaign-cuotas .campaign-logo { right: 5%; top: 30px; width: 60%; }
+  .campaign-cuotas .campaign-copy { left: auto; right: 5%; bottom: 32px; width: 38%; }
 }
-/* Profundidad al scrollear: el número se mueve apenas menos que el modelo */
+/* Profundidad al scrollear: el número se mueve apenas menos que el logo */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .campaign-three { animation: tk-campaign-depth linear both; animation-timeline: view(); animation-range: cover; }
@@ -1086,42 +1085,37 @@ html[data-vt="handoff"]::view-transition-new(product-photo) { animation-duration
   }
 }
 /* ── Popups de promo (PromoModal y CouponPopup) ──
-   Afiche negro centrado: la foto de la tienda con el número gigante metido por
-   detrás de la zapatilla (components/promo/CampaignArt.tsx) y, abajo, el resto
-   con la misma letra. Un solo momento animado: la foto se asienta mientras el
-   número sube desde atrás de la zapatilla y el texto entra de a un renglón. */
-.promo-art {
-  /* --cy: a qué altura queda el centro de la zapatilla (y del número) */
-  --cy: 44%;
-  position: relative; overflow: hidden; isolation: isolate; background: #0b3f5c;
-  container-type: size;
+   Afiche negro centrado: el logo de Tkicks como calco, con el número gigante
+   detrás (components/promo/CampaignArt.tsx) y, abajo, el resto con la misma
+   letra. Un solo momento animado: el número sube, el calco se pega encima y el
+   texto entra de a un renglón. */
+.promo-art { position: relative; overflow: hidden; isolation: isolate; background: #000; container-type: size; }
+.promo-art-logo {
+  position: absolute; left: 50%; top: 50%; max-width: none; height: auto;
+  width: 280px; width: min(82cqw, 190cqh);
+  transform: translate(-50%, -50%) rotate(-5deg);
+  animation: tk-promo-logo 420ms var(--ease-out) 180ms backwards;
 }
-/* Las dos capas de la foto miden y se ubican igual: el centro de la zapatilla
-   (50,5% / 47,8% de la foto) cae siempre en el medio del marco */
-.promo-art-layer {
-  position: absolute; left: 50%; top: var(--cy);
-  width: 410px; max-width: none; height: auto; aspect-ratio: 1098 / 1388;
-  width: max(114cqw, 88cqh);
-  transform: translate(-50.5%, -47.8%);
-  animation: tk-promo-photo 900ms var(--ease-out) backwards;
-}
-@keyframes tk-promo-photo { from { transform: translate(-50.5%, -47.8%) scale(1.07); } }
+@keyframes tk-promo-logo { from { opacity: 0; transform: translate(-50%, -50%) rotate(-5deg) scale(1.08); } }
 .promo-art-figure {
-  position: absolute; left: 3.5%; top: var(--cy); margin-top: -0.5em;
-  font-size: 320px; font-size: min(88cqh, 90cqw);
+  position: absolute; left: 4%; top: 42%; margin-top: -0.5em;
+  font-size: 320px; font-size: min(96cqh, 90cqw);
   line-height: 1; font-weight: 700; letter-spacing: -0.06em; white-space: nowrap;
   color: #fff; font-variant-numeric: tabular-nums;
-  animation: tk-promo-figure 900ms var(--ease-out) 60ms backwards;
+  animation: tk-promo-figure 700ms var(--ease-out) backwards;
 }
 @keyframes tk-promo-figure { from { transform: translate3d(0, 34%, 0); } }
+.promo-art--poster .promo-art-logo { left: 60%; top: 42%; width: min(73cqw, 118cqh); }
 /* El alto del afiche en el celular sale de lo que queda de pantalla: el popup
    entra entero, sin scrollear, desde 360×560 */
 .promo-art--poster { height: 330px; height: clamp(210px, calc(100dvh - 254px), 376px); }
-@media (min-width: 768px) { .promo-art--poster { --cy: 50%; height: 520px; height: min(560px, calc(100dvh - 8rem)); } }
-/* La del cupón es solo la foto: abajo van el número, los campos y el botón, así
+@media (min-width: 768px) { .promo-art--poster { height: 520px; height: min(560px, calc(100dvh - 8rem)); }
+  .promo-art--poster .promo-art-figure { left: 6%; top: 50%; font-size: 460px; font-size: min(96cqh, 116cqw); }
+  .promo-art--poster .promo-art-logo { left: 58%; top: 50%; width: 80cqw; }
+}
+/* La del cupón es solo el logo: abajo van el número, los campos y el botón, así
    que ocupa lo que sobra. En pantallas bajas (o con el teclado abierto) se va */
 .promo-art--coupon { height: 200px; height: clamp(112px, calc(100dvh - 472px), 280px); }
-.promo-art--coupon .promo-art-layer { width: max(104cqw, 82cqh); }
 /* El modo lista pide también el email: un renglón más de alto */
 .promo-art--list { height: 160px; height: clamp(100px, calc(100dvh - 536px), 280px); }
 /* En 360px de ancho los textos ocupan un renglón más */
@@ -1136,11 +1130,9 @@ html[data-vt="handoff"]::view-transition-new(product-photo) { animation-duration
   .promo-art--list + div .promo-panel-logo { display: block; }
 }
 @media (min-width: 768px) {
-  /* El alto mínimo va en la grilla y la foto se estira: con un alto mínimo propio, cqh no lo toma */
+  /* El alto mínimo va en la grilla y el afiche se estira: con un alto mínimo propio, cqh no lo toma */
   .promo-coupon-grid { min-height: 560px; min-height: min(580px, calc(100dvh - 8rem)); }
-  .promo-art--coupon, .promo-art--list { --cy: 50%; height: auto; }
-  .promo-art--coupon .promo-art-layer { width: max(104cqw, 92cqh); }
-  .promo-panel-logo { display: block; }
+  .promo-art--coupon, .promo-art--list { height: auto; }
 }
 /* Los renglones grandes del afiche: "cuotas sin interés" / "+ envío gratis" */
 .promo-line {
@@ -1204,7 +1196,7 @@ html[data-vt="handoff"]::view-transition-new(product-photo) { animation-duration
 @keyframes tk-check-draw { to { stroke-dashoffset: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .step-enter, .promo-rise, .promo-art-layer, .promo-art-figure, .success-enter > *, .animate-badge-pop { animation: tk-fade 150ms ease-out backwards !important; }
+  .step-enter, .promo-rise, .promo-art-logo, .promo-art-figure, .success-enter > *, .animate-badge-pop { animation: tk-fade 150ms ease-out backwards !important; }
   .check-draw { animation: none; stroke-dashoffset: 0; }
   .cart-line { transition: opacity 150ms ease-out; }
   .reveal-ready [data-reveal="card"] { transition: none; }

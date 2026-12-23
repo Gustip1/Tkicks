@@ -9,7 +9,6 @@ import { CampaignArt } from '@/components/promo/CampaignArt';
 import { useCampaignArt } from '@/components/promo/useCampaignArt';
 import { QUIET } from '@/components/promo/CouponPopup';
 import { trackEvent } from '@/lib/analytics/track';
-import logo from '@/public/logo-white.png';
 
 /**
  * Popup de la promo: 3 cuotas sin interés y envío gratis. Aparece al entrar
@@ -18,10 +17,10 @@ import logo from '@/public/logo-white.png';
  * de cuenta está en pantalla espera su turno, y no interrumpe en el panel ni
  * en el checkout.
  *
- * Es un afiche (dic 2026): el 3 gigante metido en la foto, por detrás de la
- * zapatilla, y abajo, con la misma letra, el envío gratis. Las dos cosas pesan
- * lo mismo: antes el envío gratis no se nombraba. Se lee de corrido "3 cuotas
- * sin interés + envío gratis". Sin recuadros, íconos ni colores de oferta.
+ * Es un afiche (dic 2026): el 3 gigante con el logo de Tkicks pegado encima y,
+ * con la misma letra, el envío gratis. Las dos cosas pesan lo mismo. Se lee de
+ * corrido "3 cuotas sin interés + envío gratis". Sin fotos, recuadros, íconos ni
+ * colores de oferta.
  */
 
 export function PromoModal() {
@@ -61,8 +60,7 @@ export function PromoModal() {
       placement="center"
       flushBottom
       className="max-w-[400px] sm:max-w-[420px] md:max-w-[880px]"
-      // En el celular la X queda sobre la foto; en escritorio, sobre el panel negro
-      closeClassName="bg-black/45 text-white backdrop-blur-md md:bg-white/10 md:text-white/70 md:backdrop-blur-none"
+      closeClassName="bg-white/15 text-white"
     >
       <div className="md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <h2 id={`${id}-title`} className="sr-only">
@@ -70,18 +68,14 @@ export function PromoModal() {
         </h2>
 
         <CampaignArt figure="3" className="promo-art--poster">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logo.src} alt="Tkicks" width={logo.width} height={logo.height} className="absolute left-5 top-4 h-[24px] w-auto md:hidden" />
-          {/* En el celular el renglón va sobre la foto, abajo del 3; en escritorio, entero en el panel */}
-          <p aria-hidden style={{ ['--i' as string]: 2 }} className="promo-rise promo-line absolute inset-x-6 bottom-3 md:hidden">
+          {/* En el celular el renglón va sobre el afiche, abajo del 3; en escritorio, entero en el panel */}
+          <p aria-hidden style={{ ['--i' as string]: 2 }} className="promo-rise promo-line absolute inset-x-6 bottom-0 md:hidden">
             cuotas sin interés
           </p>
         </CampaignArt>
 
-        <div className="flex min-w-0 flex-col px-6 pb-6 pt-3 md:px-10 md:pb-10 md:pt-9">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logo.src} alt="" width={logo.width} height={logo.height} className="hidden h-[32px] w-auto self-start md:block" />
-          <p aria-hidden style={{ ['--i' as string]: 3 }} className="promo-rise promo-line md:mt-auto">
+        <div className="flex min-w-0 flex-col px-6 pb-6 pt-0.5 md:justify-center md:px-10 md:py-10">
+          <p aria-hidden style={{ ['--i' as string]: 3 }} className="promo-rise promo-line">
             <span className="hidden md:inline">
               3 cuotas
               <br />

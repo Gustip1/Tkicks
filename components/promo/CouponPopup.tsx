@@ -27,8 +27,8 @@ import logo from '@/public/logo-white.png';
  * El código no viaja al navegador hasta que dejan el número: si WhatsApp está
  * conectado llega por ahí; si no, se muestra acá mismo.
  *
- * Misma familia que el de la promo (PromoModal): tarjeta negra, la foto de la
- * zapatilla y el número en letra enorme. Recuerda el envío gratis y, si está
+ * Misma familia que el de la promo (PromoModal): tarjeta negra, el logo de
+ * Tkicks como calco y el número en letra enorme. Recuerda el envío gratis y, si está
  * activa, las 3 cuotas: se suman al descuento.
  */
 
@@ -204,19 +204,15 @@ export function CouponPopup() {
       placement="center"
       flushBottom
       className="max-w-[400px] sm:max-w-[420px] md:max-w-[880px]"
-      // En el celular la X queda sobre la foto; en escritorio, sobre el panel negro
-      closeClassName="bg-black/45 text-white backdrop-blur-md md:bg-white/10 md:text-white/70 md:backdrop-blur-none"
+      closeClassName="bg-white/15 text-white"
     >
       <div className="promo-coupon-grid md:grid md:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)]">
-        <CampaignArt className={list ? 'promo-art--coupon promo-art--list' : 'promo-art--coupon'}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logo.src} alt="Tkicks" width={logo.width} height={logo.height} className="absolute left-5 top-4 h-[24px] w-auto md:hidden" />
-        </CampaignArt>
+        <CampaignArt className={list ? 'promo-art--coupon promo-art--list' : 'promo-art--coupon'} />
 
         <div className="flex min-w-0 flex-col justify-center px-6 pb-5 pt-5 sm:px-8 sm:pb-7 md:px-11 md:py-10">
-          {/* En el celular el logo va sobre la foto; sin lugar para la foto (pantalla baja, teclado abierto), acá */}
+          {/* Sin lugar para el logo grande (pantalla baja, teclado abierto), va chico acá */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logo.src} alt="" width={logo.width} height={logo.height} className="promo-panel-logo mb-4 h-[24px] w-auto self-start md:mb-6 md:h-[32px]" />
+          <img src={logo.src} alt="" width={logo.width} height={logo.height} className="promo-panel-logo mb-4 h-[24px] w-auto self-start" />
 
           {result ? (
             <div className="step-enter">
