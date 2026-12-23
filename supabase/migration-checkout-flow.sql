@@ -80,6 +80,10 @@ BEGIN
 END;
 $$;
 
--- Grant execute to authenticated and anon (checkout without login)
-GRANT EXECUTE ON FUNCTION public.decrement_variant_stock(uuid, int) TO authenticated, anon;
-GRANT EXECUTE ON FUNCTION public.process_order_stock(uuid) TO authenticated, anon;
+-- Solo el servidor. Estas funciones saltean los permisos (security definer): la
+-- primera versión las abría a cualquier visitante, que podía dejar el stock en
+-- cero. Se cerró en migration-pagos-tarjeta.sql; correr este archivo no lo reabre.
+REVOKE EXECUTE ON FUNCTION public.decrement_variant_stock(uuid, int) FROM public, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.process_order_stock(uuid) FROM public, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.decrement_variant_stock(uuid, int) TO service_role;
+GRANT EXECUTE ON FUNCTION public.process_order_stock(uuid) TO service_role;

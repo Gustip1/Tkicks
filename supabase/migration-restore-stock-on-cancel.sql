@@ -31,4 +31,7 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.restore_order_stock(uuid) TO authenticated, anon;
+-- Solo el servidor: abierta a los visitantes, cualquiera podía sumar stock.
+-- Se cerró en migration-pagos-tarjeta.sql; correr este archivo no lo reabre.
+REVOKE EXECUTE ON FUNCTION public.restore_order_stock(uuid) FROM public, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.restore_order_stock(uuid) TO service_role;
