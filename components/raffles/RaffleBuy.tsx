@@ -8,6 +8,7 @@ import { Sheet, SheetHandleArea } from '@/components/ui/Sheet';
 import { HapticLayer } from '@/components/HapticLayer';
 import { Count, Pesos } from '@/components/ui/Money';
 import { RaffleTicket } from '@/components/raffles/RaffleTicket';
+import { RaffleDock } from '@/components/raffles/RaffleDock';
 import { RaffleSpin } from '@/components/raffles/RaffleSpin';
 import { RaffleRules } from '@/components/raffles/RaffleRules';
 import { cn, formatARS, sizeLabel, sizeName } from '@/lib/utils';
@@ -16,7 +17,7 @@ import { rememberedPhone, waLink } from '@/lib/contact';
 import { trackEvent } from '@/lib/analytics/track';
 import { haptic } from '@/lib/haptics';
 import {
-  allNumbers, digitsOf, formatDraw, formatNumbers, HOLD_MINUTES, isOnSale, joinNumbers, lastNumber, MAX_NUMBERS_PER_PURCHASE, numberPages, padNumber, pageOf, PAGE_SIZE,
+  allNumbers, digitsOf, formatDraw, HOLD_MINUTES, isOnSale, joinNumbers, lastNumber, MAX_NUMBERS_PER_PURCHASE, numberPages, padNumber, pageOf, PAGE_SIZE,
   type PublicRaffle, type RafflePrize,
 } from '@/lib/raffles/shared';
 
@@ -63,9 +64,10 @@ function PrizeCard({ prize, chosen, single, onChoose, priority }: { prize: Raffl
 }
 
 /**
- * La página de una rifa a la venta: premio, número, datos. En el celular la barra
- * de abajo siempre dice cuál es el paso que falta; en escritorio lo dice el
- * ticket, que se va llenando con lo que la persona elige.
+ * La página de una rifa a la venta: premio, número, datos. El ticket se va
+ * llenando con lo que la persona elige y no se pierde de vista: en escritorio
+ * queda fijo a la derecha; en el celular está arriba de todo y, al bajar, sigue
+ * en chico pegado abajo (`RaffleDock`), con el botón del paso que falta.
  */
 export function RaffleBuy({ raffle }: { raffle: PublicRaffle }) {
   const router = useRouter();
@@ -84,6 +86,8 @@ export function RaffleBuy({ raffle }: { raffle: PublicRaffle }) {
   const [mine, setMine] = useState<string | null>(null);
   const [onSale, setOnSale] = useState(() => isOnSale(raffle));
   const [shared, setShared] = useState(false);
+  const [docked, setDocked] = useState(false);
+  const ticketRef = useRef<HTMLDivElement>(null);
   const prizesRef = useRef<HTMLElement>(null);
   const sizesRef = useRef<HTMLDivElement>(null);
   const numbersRef = useRef<HTMLElement>(null);
@@ -139,6 +143,15 @@ export function RaffleBuy({ raffle }: { raffle: PublicRaffle }) {
       document.removeEventListener('visibilitychange', load);
     };
   }, [raffle, router, applyTaken]);
+
+  // Celular: cuando el ticket grande ya no se ve, lo reemplaza el chico de abajo
+  useEffect(() => {
+    const el = ticketRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setDocked(e.intersectionRatio < 0.4 && e.boundingClientRect.top < 0), { threshold: [0, 0.4] });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const toggle = useCallback((n: number) => {
     setNotice(null);
@@ -218,8 +231,17 @@ export function RaffleBuy({ raffle }: { raffle: PublicRaffle }) {
   const range = pages[page] ?? pages[0];
   const visible = useMemo(() => allNumbers(raffle).filter((n) => n >= range.from && n <= range.to), [raffle, range.from, range.to]);
 
+  const selling = onSale && left > 0;
+  const ticket = <RaffleTicket alive numbers={numbers.map((n) => padNumber(n, digits))} digits={digits} prize={prize?.title ?? null} size={chosenSize} image={prize?.image} label="Tu ticket" />;
+  const cta = (className: string) => (
+    <button type="button" onClick={next} className={cn('btn-apple relative', className)}>
+      {nextLabel}
+      <HapticLayer />
+    </button>
+  );
+
   return (
-    <div className="pb-24 pt-3 md:pt-0 lg:pb-16">
+    <div className="pb-28 pt-3 md:pt-0 lg:pb-16">
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_372px] lg:gap-14">
         <div className="min-w-0">
           <header>
@@ -231,6 +253,13 @@ export function RaffleBuy({ raffle }: { raffle: PublicRaffle }) {
               </Link>
             )}
           </header>
+
+          {/* El ticket que se va llenando (celular) */}
+          {selling && (
+            <div ref={ticketRef} className="raffle-print mt-5 max-w-[420px] scroll-mt-4 lg:hidden">
+              {ticket}
+            </div>
+          )}
 
           {/* Lo que hay que saber antes de elegir */}
           <div className="mt-5 rounded-[22px] bg-parchment p-5 md:mt-8 md:rounded-[28px] md:p-7">
@@ -256,7 +285,7 @@ export function RaffleBuy({ raffle }: { raffle: PublicRaffle }) {
             </p>
           </div>
 
-          {!onSale || left === 0 ? (
+          {!selling ? (
             <div className="mt-8 rounded-[22px] bg-parchment px-6 py-10 text-center md:rounded-[28px]">
               <p className="t-tagline text-gray-900">{left === 0 ? 'Se vendieron todos los números' : 'Ya no se venden números'}</p>
               <p className="mx-auto mt-1.5 max-w-[34ch] text-[15px] text-gray-600">El número que salga lo vas a ver en esta página.</p>
@@ -264,7 +293,7 @@ export function RaffleBuy({ raffle }: { raffle: PublicRaffle }) {
           ) : (
             <>
               {/* Premio */}
-              <section ref={prizesRef} aria-labelledby="premio" className="scroll-mt-20 pt-10 md:pt-14">
+              <section ref={prizesRef} aria-labelledby="premio" className="pt-10 md:scroll-mt-20 md:pt-14">
                 <h2 id="premio" className="t-section text-gray-900">
                   {raffle.prizes.length === 1 ? 'El premio' : 'Elegí tu premio'}
                 </h2>
@@ -304,7 +333,7 @@ export function RaffleBuy({ raffle }: { raffle: PublicRaffle }) {
               </section>
 
               {/* Número */}
-              <section ref={numbersRef} aria-labelledby="numero" className="scroll-mt-20 pt-12 md:pt-16">
+              <section ref={numbersRef} aria-labelledby="numero" className="pt-12 md:scroll-mt-20 md:pt-16">
                 <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
                   <h2 id="numero" className="t-section text-gray-900">
                     Elegí tu número
@@ -362,45 +391,35 @@ export function RaffleBuy({ raffle }: { raffle: PublicRaffle }) {
         </div>
 
         {/* El ticket que se va llenando (escritorio) */}
-        {onSale && left > 0 && (
+        {selling && (
           <aside className="hidden lg:block" aria-label="Tu ticket">
             <div className="sticky top-20">
-              <RaffleTicket alive numbers={numbers.map((n) => padNumber(n, digits))} digits={digits} prize={prize?.title ?? null} size={chosenSize} image={prize?.image} label="Tu ticket" />
+              {ticket}
               <div className="mt-5 flex items-baseline justify-between px-1">
                 <span className="text-[17px] text-gray-600">Total</span>
                 <span className="text-[28px] font-semibold tracking-[-0.03em] tabular-nums text-gray-900">
                   <Pesos value={total} />
                 </span>
               </div>
-              <button type="button" onClick={next} className="btn-apple relative mt-4 w-full">
-                {nextLabel}
-                <HapticLayer />
-              </button>
+              {cta('mt-4 w-full')}
             </div>
           </aside>
         )}
       </div>
 
-      {/* Barra de compra (celular): siempre dice el paso que falta */}
-      {onSale && left > 0 && (
-        <div className="material-buybar fixed inset-x-0 bottom-0 z-40 border-t border-black/[0.08] px-4 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
-          <div className="mx-auto flex max-w-lg items-center gap-3">
-            {prize?.image && (
-              <span key={prize.id} className="raffle-number-in relative h-11 w-11 shrink-0 overflow-hidden rounded-[12px] bg-[#f5f5f7]">
-                <Image src={prize.image} alt="" fill sizes="44px" className="object-contain mix-blend-multiply" />
-              </span>
-            )}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] font-semibold leading-tight tracking-[-0.016em] tabular-nums text-gray-900">
-                {numbers.length ? `N.º ${formatNumbers(numbers, digits)}` : formatARS(raffle.priceArs)}
-              </span>
-              <span className="block truncate text-[13px] leading-snug tabular-nums text-gray-600">{numbers.length ? <Pesos value={total} /> : 'cada número'}</span>
-            </span>
-            <button type="button" onClick={next} className="btn-apple relative shrink-0 px-[18px] text-[16px]">
-              {nextLabel}
-              <HapticLayer />
-            </button>
+      {/* Celular: con el ticket grande a la vista, el precio y el paso que falta; al bajar, el ticket chico */}
+      {selling && (
+        <div className="lg:hidden">
+          <div className="raffle-buybar material-buybar" data-shown={!docked}>
+            <p className="min-w-0 flex-1">
+              <span className="block text-[17px] font-semibold leading-tight tracking-[-0.022em] tabular-nums text-gray-900">{numbers.length ? <Pesos value={total} /> : formatARS(raffle.priceArs)}</span>
+              <span className="block text-[13px] leading-snug text-gray-600">{numbers.length ? (numbers.length === 1 ? 'un número' : `${numbers.length} números`) : 'cada número'}</span>
+            </p>
+            {cta('shrink-0 px-[18px] text-[16px]')}
           </div>
+          <RaffleDock shown={docked} numbers={numbers} digits={digits} image={prize?.image} price={raffle.priceArs} total={total} onOpen={() => goTo(ticketRef.current)}>
+            {cta('px-4 text-[15px]')}
+          </RaffleDock>
         </div>
       )}
 

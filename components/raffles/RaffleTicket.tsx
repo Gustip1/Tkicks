@@ -83,7 +83,7 @@ export function RaffleTicket({
         </div>
 
         <div className={cn('flex min-h-[104px] items-center gap-4 px-6 pb-6 pt-5', compact && 'max-md:min-h-0 max-md:pb-4 max-md:pt-2')}>
-          <span className={cn('relative h-[68px] w-[68px] shrink-0 overflow-hidden rounded-[16px] bg-[#f5f5f7]', compact && 'max-md:h-[52px] max-md:w-[52px] max-md:rounded-[14px]')}>
+          <span className={cn('relative h-[68px] w-[68px] shrink-0 overflow-hidden rounded-[16px]', image ? 'bg-[#f5f5f7]' : 'bg-white/[0.14]', compact && 'max-md:h-[52px] max-md:w-[52px] max-md:rounded-[14px]')}>
             {image && <Image key={image} src={image} alt="" fill sizes="68px" className="raffle-number-in object-contain mix-blend-multiply" draggable={false} />}
           </span>
           <span className="min-w-0">
