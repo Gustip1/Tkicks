@@ -40,14 +40,23 @@ export async function prepareProof(file: File): Promise<File> {
 }
 
 /** Sube el comprobante de un pedido. Devuelve el motivo si no se pudo. */
-export async function uploadProof(orderId: string, file: File): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+export function uploadProof(orderId: string, file: File): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  return send('/api/upload-proof', 'order_id', orderId, file);
+}
+
+/** Lo mismo para una compra de números de una rifa */
+export function uploadRaffleProof(purchaseId: string, file: File) {
+  return send('/api/rifas/comprobante', 'id', purchaseId, file);
+}
+
+async function send(endpoint: string, field: string, id: string, file: File): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
   try {
     const fd = new FormData();
     fd.append('file', await prepareProof(file));
-    fd.append('order_id', orderId);
-    const res = await fetch('/api/upload-proof', { method: 'POST', body: fd });
+    fd.append(field, id);
+    const res = await fetch(endpoint, { method: 'POST', body: fd });
     const data = await res.json().catch(() => null);
-    if (res.ok && data?.url) return { ok: true, url: data.url };
+    if (res.ok && (data?.url || data?.ok)) return { ok: true, url: data.url ?? '' };
     if (res.status === 413) return { ok: false, error: 'El archivo es muy pesado. Probá con una captura de pantalla.' };
     return { ok: false, error: data?.error || 'No se pudo subir el archivo.' };
   } catch {

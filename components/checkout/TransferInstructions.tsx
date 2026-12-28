@@ -9,8 +9,8 @@ import { waLink } from '@/lib/contact';
 import { aliasLabel, type PaymentAccount } from '@/lib/paymentAccount';
 
 
-/** Un dato para copiar con un toque (alias, monto, billetera) */
-function CopyRow({ label, value, copyValue, mono = false }: { label: string; value: string; copyValue?: string; mono?: boolean }) {
+/** Un dato para copiar con un toque (alias, monto, billetera). Lo usa también la compra de números de una rifa */
+export function CopyRow({ label, value, copyValue, mono = false }: { label: string; value: string; copyValue?: string; mono?: boolean }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {

@@ -118,6 +118,7 @@ const SECTION_NAMES: Record<string, string> = {
   login: 'Ingreso',
   register: 'Registro',
   sorteo: 'Sorteo',
+  rifas: 'Rifas',
 };
 
 /** "/subastas/abc" → "Subastas". Agrupa por la primera parte de la ruta. */

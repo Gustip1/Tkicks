@@ -134,3 +134,8 @@ export const cardPaymentLimiter = new RateLimiter(5, 15); // 5 rechazos, 15 minu
 // Consultas guardadas (/api/leads): 8 en 10 minutos por conexión alcanza para
 // una persona real y frena a quien quiera llenar el panel.
 export const leadLimiter = new RateLimiter(8, 10);
+
+// Rifas: reservar números y subir el comprobante. Una persona hace dos o tres
+// por compra; frena a quien quiera ocupar todos los números sin pagar. No es más
+// bajo porque con datos móviles muchos clientes salen por la misma dirección.
+export const raffleLimiter = new RateLimiter(20, 10);

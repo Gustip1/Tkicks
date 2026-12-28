@@ -11,7 +11,7 @@ import { STREETWEAR_SUBCATEGORIES, Brand } from '@/types/db';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { INSTAGRAM_URL } from '@/lib/accountNotice';
 
-export function Sidebar() {
+export function Sidebar({ showRaffles = false }: { showRaffles?: boolean }) {
   const isOpen = useUIStore((s) => s.isSidebarOpen);
   const close = useUIStore((s) => s.closeSidebar);
   const pathname = usePathname();
@@ -195,6 +195,11 @@ export function Sidebar() {
           <li className="hero-rise" {...item(5)}>
             <Link prefetch={false} href="/subastas" onClick={close} className={bigLink}>Subastas</Link>
           </li>
+          {showRaffles && (
+            <li className="hero-rise" {...item(5)}>
+              <Link prefetch={false} href="/rifas" onClick={close} className={bigLink}>Rifas</Link>
+            </li>
+          )}
           <li className="hero-rise" {...item(6)}>
             <Link prefetch={false} href="/encargos" onClick={close} className={bigLink}>Encargos</Link>
           </li>

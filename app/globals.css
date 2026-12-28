@@ -1219,3 +1219,103 @@ html[data-vt="handoff"]::view-transition-new(product-photo) { animation-duration
 @media (prefers-reduced-motion: reduce) {
   .faq-item::details-content { transition: none; }
 }
+
+/* ── Rifas ─────────────────────────────────────────────────────────────────
+   El número que gira (SlotNumber), el ticket con su troquel y la grilla. Es la
+   sección más movida de la tienda a propósito, pero con las mismas reglas:
+   solo transform, opacity y clip-path, sin rebotes ni degradés de adorno. */
+.slot-number { display: inline-flex; font-variant-numeric: tabular-nums; }
+.slot-digit { display: block; width: 0.63em; height: 1em; overflow: hidden; text-align: center; line-height: 1; }
+.slot-digit [data-strip] { will-change: transform; }
+
+.raffle-tilt { touch-action: pan-y; }
+/* Las muescas llevan el color de lo que hay atrás: `--ticket-behind` si no es blanco */
+.raffle-ticket {
+  position: relative; border-radius: 28px; background: #000; color: #f5f5f7; overflow: hidden;
+  -webkit-user-select: none; user-select: none;
+}
+.raffle-tear { position: relative; height: 22px; }
+.raffle-tear::before {
+  content: ""; position: absolute; left: 24px; right: 24px; top: 50%;
+  border-top: 2px dashed rgba(255, 255, 255, 0.28);
+}
+.raffle-tear > span {
+  position: absolute; top: 0; width: 22px; height: 22px; border-radius: 9999px;
+  background: var(--ticket-behind, #fff);
+}
+.raffle-tear > :first-child { left: -11px; }
+.raffle-tear > :last-child { right: -11px; }
+
+/* Sale impreso: se destapa de arriba hacia abajo mientras baja */
+.raffle-print { animation: raffle-print 900ms var(--ease-out) backwards; }
+@keyframes raffle-print {
+  from { clip-path: inset(0 -20px 100% -20px); transform: translate3d(0, -28px, 0); }
+  to { clip-path: inset(0 -20px 0 -20px); transform: none; }
+}
+.raffle-number-in { animation: raffle-number-in 240ms var(--ease-out) backwards; }
+@keyframes raffle-number-in { from { opacity: 0; transform: translate3d(0, 0.18em, 0) scale(0.96); } }
+/* Sello: cae sobre el ticket, después de que terminó de salir */
+.raffle-stamp {
+  position: absolute; right: 22px; bottom: 14px; padding: 7px 14px 8px; border-radius: 10px;
+  background: #fff; color: #000; font-size: 17px; line-height: 1.1; font-weight: 600; letter-spacing: -0.022em;
+  transform: rotate(-7deg); animation: raffle-stamp 300ms var(--ease-out) 620ms backwards;
+}
+@keyframes raffle-stamp { from { opacity: 0; transform: rotate(-2deg) scale(1.5); } }
+
+/* La grilla de números */
+.raffle-cell {
+  display: flex; align-items: center; justify-content: center; min-height: 46px; border-radius: 14px;
+  background: #f5f5f7; color: #1d1d1f; font-size: 17px; line-height: 1; font-weight: 600; letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+.raffle-cell:active:not(:disabled) { transform: scale(0.9); transition-duration: 80ms; }
+.raffle-cell[aria-pressed="true"] { background: #1d1d1f; color: #fff; animation: raffle-cell-in 220ms var(--ease-out); }
+@keyframes raffle-cell-in { from { transform: scale(0.86); } }
+.raffle-cell:disabled { background: transparent; color: #a1a1a6; font-weight: 400; text-decoration: line-through; box-shadow: inset 0 0 0 1px #ececef; }
+.raffle-cell.is-found { animation: raffle-found 900ms var(--ease-in-out) 1; }
+@keyframes raffle-found { 0%, 60% { box-shadow: 0 0 0 3px #0071e3; } 100% { box-shadow: 0 0 0 3px rgba(0, 113, 227, 0); } }
+@media (hover: hover) and (pointer: fine) {
+  .raffle-cell:not(:disabled):not([aria-pressed="true"]):hover { background: #e8e8ed; }
+}
+
+/* El premio elegido queda al frente y los demás dan un paso atrás */
+.raffle-prize { transition: transform 260ms var(--ease-out), opacity 260ms var(--ease-out); }
+.raffle-prize:active { transform: scale(0.97); transition-duration: 100ms; }
+.raffle-prizes[data-chosen="true"] .raffle-prize[aria-checked="false"] { opacity: 0.62; }
+.raffle-prize-frame { transition: box-shadow 200ms var(--ease-out); }
+.raffle-prize[aria-checked="true"] .raffle-prize-frame { box-shadow: inset 0 0 0 3px #1d1d1f; }
+.raffle-check { transform: scale(0.95); opacity: 0; transition: transform 200ms var(--ease-out), opacity 160ms var(--ease-out); }
+.raffle-prize[aria-checked="true"] .raffle-check { transform: none; opacity: 1; }
+
+/* Cuántos quedan: la barra se llena desde la izquierda */
+.raffle-bar { transform-origin: left; transition: transform 700ms var(--ease-out); }
+
+@media (prefers-reduced-motion: reduce) {
+  .raffle-print, .raffle-number-in, .raffle-stamp { animation: tk-fade 150ms ease-out backwards; }
+  .raffle-cell, .raffle-cell[aria-pressed="true"], .raffle-prize, .raffle-bar { animation: none; transition: background-color 150ms, opacity 150ms; }
+}
+
+/* La rifa en la portada: el mismo ticket, acostado en escritorio */
+.raffle-band {
+  position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 28px; background: #000; color: #f5f5f7;
+  transition: transform 200ms var(--ease-out);
+}
+.raffle-band:active { transform: scale(0.985); transition-duration: 100ms; }
+.raffle-band:focus-visible { outline: 2px solid #0071e3; outline-offset: 4px; }
+.raffle-band-stub { display: flex; align-items: center; justify-content: center; padding: 38px 24px 26px; }
+.raffle-band-copy { display: block; padding: 24px 24px 28px; }
+.raffle-band-tear { position: relative; display: block; height: 22px; }
+.raffle-band-tear::before { content: ""; position: absolute; left: 24px; right: 24px; top: 50%; border-top: 2px dashed rgba(255, 255, 255, 0.28); }
+.raffle-band-tear > span { position: absolute; top: 0; width: 22px; height: 22px; border-radius: 9999px; background: var(--ticket-behind, #fff); }
+.raffle-band-tear > :first-child { left: -11px; }
+.raffle-band-tear > :last-child { right: -11px; }
+@media (min-width: 768px) {
+  .raffle-band { flex-direction: row; align-items: stretch; min-height: 320px; }
+  .raffle-band-stub { width: 38%; padding: 40px; }
+  .raffle-band-copy { flex: 1; align-self: center; padding: 44px 48px; }
+  .raffle-band-tear { width: 22px; height: auto; }
+  .raffle-band-tear::before { left: 50%; right: auto; top: 24px; bottom: 24px; border-top: 0; border-left: 2px dashed rgba(255, 255, 255, 0.28); }
+  .raffle-band-tear > :first-child { left: 0; top: -11px; }
+  .raffle-band-tear > :last-child { left: 0; right: auto; top: auto; bottom: -11px; }
+}

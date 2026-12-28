@@ -9,7 +9,7 @@ const WHATSAPP_URL = 'https://api.whatsapp.com/send?phone=5492644802994';
 const LINK = 'flex min-h-[44px] items-center text-[14px] hover:underline hover:text-gray-900 md:inline md:min-h-0 md:text-[12px]';
 const TITLE = 'mb-1 text-[14px] font-semibold text-gray-900 md:mb-2.5 md:text-[12px]';
 
-export function Footer() {
+export function Footer({ showRaffles = false }: { showRaffles?: boolean }) {
   const year = new Date().getFullYear();
 
   const columns: { title: string; links: { label: string; href: string; external?: boolean }[] }[] = [
@@ -21,6 +21,7 @@ export function Footer() {
         { label: 'Streetwear', href: '/productos?streetwear' },
         { label: 'Ofertas', href: '/ofertas' },
         { label: 'Subastas', href: '/subastas' },
+        ...(showRaffles ? [{ label: 'Rifas', href: '/rifas' }] : []),
       ],
     },
     {

@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 import { BannerTicker } from './BannerTicker';
 import { STREETWEAR_SUBCATEGORIES, Brand } from '@/types/db';
 
-export function Header() {
+export function Header({ showRaffles = false }: { showRaffles?: boolean }) {
   const toggleSidebar = useUIStore((s) => s.toggleSidebar);
   const openCart = useUIStore((s) => s.openCart);
   const cartItems = useCartStore((s) => s.items);
@@ -167,6 +167,12 @@ export function Header() {
               <Link prefetch={false} href="/subastas" className={navLink} onMouseEnter={() => setMenu(null)}>
                 Subastas
               </Link>
+              {/* Solo con la sección prendida en /admin/rifas y una rifa a la venta */}
+              {showRaffles && (
+                <Link prefetch={false} href="/rifas" className={navLink} onMouseEnter={() => setMenu(null)}>
+                  Rifas
+                </Link>
+              )}
               <Link prefetch={false} href="/encargos" className={navLink} onMouseEnter={() => setMenu(null)}>
                 Encargos
               </Link>

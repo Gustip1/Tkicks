@@ -11,6 +11,7 @@ import { DolarRateProvider } from '@/components/DolarRateProvider';
 import { InstallmentsPromoProvider } from '@/components/InstallmentsPromoProvider';
 import { getInstallmentsPromo } from '@/lib/installmentsPromo';
 import { getPageDollarRate } from '@/lib/pageDollarRate';
+import { getRaffleTeaser } from '@/lib/raffles/server';
 import { ComingSoonProvider } from '@/components/ComingSoonProvider';
 import { ProductViewsProvider } from '@/components/ProductViewsProvider';
 import { AnalyticsProvider } from '@/components/AnalyticsProvider';
@@ -64,7 +65,8 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // La promo y el dólar ya vienen en el HTML: los precios en pesos y las cuotas no esperan al JavaScript
-  const [installmentsPromo, dollarRate] = await Promise.all([getInstallmentsPromo(), getPageDollarRate()]);
+  const [installmentsPromo, dollarRate, raffle] = await Promise.all([getInstallmentsPromo(), getPageDollarRate(), getRaffleTeaser()]);
+  const showRaffles = raffle !== null;
 
   return (
     <html lang="es" suppressHydrationWarning>
@@ -87,8 +89,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               >
                 Saltar al contenido
               </a>
-              <Header />
-              <Sidebar />
+              <Header showRaffles={showRaffles} />
+              <Sidebar showRaffles={showRaffles} />
               <SiteMain>
                 <RouteTransitions>{children}</RouteTransitions>
                 <GiveawayClue />
@@ -96,7 +98,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               {/* La ficha que se está abriendo, mientras el servidor la arma */}
               <ProductPreview />
               <HideOnAdmin>
-                <Footer />
+                <Footer showRaffles={showRaffles} />
                 <CartDrawer />
                 <AccountNoticeModal />
                 <PromoModal />

@@ -6,6 +6,8 @@
  */
 export function haptic(ms = 10) {
   try {
+    // Sin un toque previo el navegador la bloquea y deja un aviso en la consola
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     navigator.vibrate?.(ms);
   } catch {
     /* sin vibración disponible */
