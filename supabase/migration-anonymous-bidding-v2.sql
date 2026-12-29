@@ -123,5 +123,6 @@ begin
 end;
 $$;
 
-revoke all on function public.place_bid(uuid, numeric, text, text, text) from public;
-grant execute on function public.place_bid(uuid, numeric, text, text, text) to anon, authenticated, service_role;
+-- Solo el servidor: la web valida los datos y limita los intentos antes de llamarla
+revoke all on function public.place_bid(uuid, numeric, text, text, text) from public, anon, authenticated;
+grant execute on function public.place_bid(uuid, numeric, text, text, text) to service_role;

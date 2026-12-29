@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { getServerProfile } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,6 +13,10 @@ function service() {
 }
 
 export async function GET() {
+  // Muestra nombres de quienes pujaron: solo para el dueño
+  const { profile } = await getServerProfile();
+  if (profile?.role !== 'admin') return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
+
   const sb = service();
 
   // 1. Todas las pujas (sin filtro)

@@ -139,3 +139,8 @@ export const leadLimiter = new RateLimiter(8, 10);
 // por compra; frena a quien quiera ocupar todos los números sin pagar. No es más
 // bajo porque con datos móviles muchos clientes salen por la misma dirección.
 export const raffleLimiter = new RateLimiter(20, 10);
+
+// Subastas: en los últimos minutos dos personas pueden pujar una detrás de otra, y
+// con datos móviles comparten dirección. Va aparte del de encargos y pedidos: con
+// aquel (5 por minuto) quien estaba peleando un par quedaba bloqueado al final.
+export const bidLimiter = new RateLimiter(40, 1);

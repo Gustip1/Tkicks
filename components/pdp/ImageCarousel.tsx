@@ -16,6 +16,7 @@ export function ImageCarousel({
   badge,
   action,
   placeholder,
+  frameClassName = 'aspect-[4/5]',
 }: {
   images: ProductImage[];
   /** Sello sobre la foto, arriba a la izquierda */
@@ -24,6 +25,8 @@ export function ImageCarousel({
   action?: ReactNode;
   /** Miniatura que el navegador ya tiene (viene de la tarjeta): se ve mientras baja la foto grande */
   placeholder?: string | null;
+  /** Forma del marco. En la ficha es 4:5; en las subastas, cuadrado, para que el marcador quede más arriba */
+  frameClassName?: string;
 }) {
   const [ref, api] = useEmblaCarousel({ loop: true, align: 'start' });
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -173,7 +176,7 @@ export function ImageCarousel({
                 {/* El gris va en el slide: el carrusel mueve la lista con transform (capa propia),
                     y el mix-blend de la foto sólo se funde con el fondo de esa capa. También es el
                     lugar mientras carga: la foto no se oculta hasta que corre el JS. */}
-                <div className="relative aspect-[4/5] w-full overflow-hidden bg-parchment">
+                <div className={cn('relative w-full overflow-hidden bg-parchment', frameClassName)}>
                   {idx === 0 && holding && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img

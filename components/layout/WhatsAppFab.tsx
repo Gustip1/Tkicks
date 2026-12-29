@@ -23,7 +23,9 @@ export function WhatsAppFab() {
     // El formulario ya termina en WhatsApp y el botón tapaba los campos
     pathname.startsWith('/encargos') ||
     // Tapaba números de la grilla y el botón de copiar el alias; las dos páginas tienen su link a WhatsApp
-    pathname.startsWith('/rifas/');
+    pathname.startsWith('/rifas/') ||
+    // Tapaba los botones de pujar; sin subastas, la página ya ofrece escribir por WhatsApp
+    pathname.startsWith('/subastas');
 
   if (hidden) return null;
 

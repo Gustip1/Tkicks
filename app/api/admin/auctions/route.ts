@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createServerSupabase } from '@/lib/supabase/server';
+import { createError, MAX_HOURS } from '@/lib/auctions/shared';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -115,16 +116,16 @@ export async function POST(req: NextRequest) {
   const antiSnipeExtend = Number(body?.antiSnipeExtendSeconds ?? 300);
 
   if (!UUID_RE.test(variantId)) {
-    return NextResponse.json({ error: 'variantId inválido' }, { status: 400 });
+    return NextResponse.json({ error: 'Elegí un producto y su talle.' }, { status: 400 });
   }
   if (!Number.isFinite(startingPrice) || startingPrice < 0) {
-    return NextResponse.json({ error: 'starting_price inválido' }, { status: 400 });
+    return NextResponse.json({ error: 'Revisá el precio de salida.' }, { status: 400 });
   }
-  if (!Number.isFinite(durationHours) || durationHours <= 0 || durationHours > 24 * 30) {
-    return NextResponse.json({ error: 'duration inválida' }, { status: 400 });
+  if (!Number.isInteger(durationHours) || durationHours < 1 || durationHours > MAX_HOURS) {
+    return NextResponse.json({ error: 'La duración va de 1 hora a 30 días, en horas enteras.' }, { status: 400 });
   }
   if (!Number.isFinite(minIncrement) || minIncrement <= 0) {
-    return NextResponse.json({ error: 'min_increment inválido' }, { status: 400 });
+    return NextResponse.json({ error: 'Revisá cuánto suma cada puja.' }, { status: 400 });
   }
 
   const supabase = await createServerSupabase();
@@ -139,7 +140,7 @@ export async function POST(req: NextRequest) {
 
   if (error) {
     console.error('[ADMIN AUCTIONS] create error:', error);
-    return NextResponse.json({ error: error.message || 'Error al crear subasta' }, { status: 400 });
+    return NextResponse.json({ error: createError(error.message) }, { status: 400 });
   }
 
   return NextResponse.json({ auctionId: data });

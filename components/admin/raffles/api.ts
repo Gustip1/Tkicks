@@ -59,7 +59,7 @@ export interface AdminPurchase {
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; code?: string };
 
 /** Una llamada al servidor del panel, con el motivo si falla */
-export async function call<T = unknown>(url: string, method: 'GET' | 'POST' | 'PATCH' = 'GET', body?: unknown): Promise<ApiResult<T>> {
+export async function call<T = unknown>(url: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE' = 'GET', body?: unknown): Promise<ApiResult<T>> {
   try {
     const res = await fetch(url, { method, cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
     const data = await res.json().catch(() => null);

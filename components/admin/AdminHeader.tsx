@@ -30,6 +30,7 @@ export function AdminHeader() {
     if (pathname.startsWith('/admin/uploads')) return { title: 'Imágenes', subtitle: 'Galería de medios' };
     if (pathname.startsWith('/admin/clientes')) return { title: 'Clientes', subtitle: 'Base de clientes' };
     if (pathname.startsWith('/admin/rifas')) return { title: 'Rifas', subtitle: 'Premios, números y sorteo' };
+    if (pathname.startsWith('/admin/subastas')) return { title: 'Subastas', subtitle: 'Precio de salida, reloj y pujas' };
     if (pathname.startsWith('/admin/ajustes')) return { title: 'Ajustes', subtitle: 'Configuración' };
     return { title: 'Admin', subtitle: 'Panel de administración' };
   };

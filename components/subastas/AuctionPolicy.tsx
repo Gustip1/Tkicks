@@ -1,6 +1,5 @@
 "use client";
 import { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
 import { Sheet, SheetHandleArea } from '@/components/ui/Sheet';
 
 /** Contenido de las bases y condiciones de las subastas. */
@@ -19,15 +18,12 @@ export function AuctionPolicyContent() {
         exige un <span className="font-semibold text-gray-900">compromiso de compra absoluto</span>.
       </p>
 
-      <div className="rounded-[14px] bg-red-50 p-4">
-        <p className="flex items-center gap-2 font-semibold text-red-600">
-          <AlertTriangle className="w-4 h-4" />
-          Penalización por incumplimiento (tolerancia cero)
-        </p>
+      <div className="rounded-[18px] bg-parchment p-4 sm:p-5">
+        <p className="font-semibold text-gray-900">Penalización por incumplimiento (tolerancia cero)</p>
         <p className="mt-2 text-gray-700">
           Todo usuario que resulte ganador de una subasta y no concrete el pago correspondiente en el
           tiempo establecido, o que intente cancelar su oferta, recibirá un{' '}
-          <span className="font-semibold text-red-600">baneo permanente y de por vida</span> en nuestra
+          <span className="font-semibold text-[#d70015]">baneo permanente y de por vida</span> en nuestra
           sección de subastas. Sin excepciones.
         </p>
       </div>
