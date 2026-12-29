@@ -16,7 +16,7 @@ export default function PrivacidadPage() {
   return (
     <LegalPage
       title="Política de privacidad"
-      updated="26 de noviembre de 2026"
+      updated="29 de diciembre de 2026"
       other={{ href: '/terminos', label: 'Términos y condiciones' }}
       intro={
         <p>
@@ -96,7 +96,20 @@ export default function PrivacidadPage() {
                 <li>ARCA, cuando emitimos la factura de tu compra.</li>
                 <li>Los servicios donde está alojada la web y su base de datos (Vercel y Supabase).</li>
                 <li>
-                  Meta (Instagram y Facebook): la web usa su píxel, que registra tu visita para medir nuestros anuncios.
+                  Meta (Instagram y Facebook): la web usa su píxel, que guarda cookies en tu navegador y le avisa a Meta
+                  qué páginas y productos ves, qué agregás al carrito, si nos escribís y si comprás. No le mandamos tu
+                  nombre, email ni teléfono. Meta usa esos datos para medir nuestros anuncios y para elegir qué anuncios
+                  mostrarte, en Instagram, en Facebook y en otros lugares. Si no querés que los use para eso, podés
+                  cambiarlo en{' '}
+                  <a
+                    href="https://accountscenter.facebook.com/ad_preferences"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline"
+                  >
+                    tus preferencias de anuncios de Meta
+                  </a>
+                  . También podés bloquear las cookies desde tu navegador.
                 </li>
                 <li>WhatsApp (también de Meta), por donde te mandamos los mensajes a tu número.</li>
               </LegalList>

@@ -68,10 +68,12 @@ const nextConfig = {
               "img-src 'self' data: https: blob:",
               "font-src 'self' data: https://fonts.gstatic.com",
               "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://accounts.google.com https://dolarapi.com https://www.facebook.com https://live.decidir.com https://developers.decidir.com https://*.online-metrix.net",
-              "frame-src https://accounts.google.com https://*.online-metrix.net",
+              // El píxel de Meta manda los eventos con un formulario dentro de un marco oculto:
+              // sin www.facebook.com en frame-src y en form-action no sale ninguno
+              "frame-src https://accounts.google.com https://*.online-metrix.net https://www.facebook.com",
               "object-src 'none'",
               "base-uri 'self'",
-              "form-action 'self'",
+              "form-action 'self' https://www.facebook.com",
               "frame-ancestors 'none'",
               "upgrade-insecure-requests"
             ].join('; ')

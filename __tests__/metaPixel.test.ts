@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { pixelEventFor } from '@/lib/analytics/metaPixel';
+import nextConfig from '../next.config.mjs';
 
 describe('eventos del píxel de Meta', () => {
   it('la ficha vista y el carrito llevan el producto y el importe en dólares', () => {
@@ -49,5 +50,17 @@ describe('eventos del píxel de Meta', () => {
     }
     expect(pixelEventFor('add_to_cart', {})).toBeNull();
     expect(pixelEventFor('product_view', {})).toBeNull();
+  });
+});
+
+describe('la seguridad de la web deja pasar al píxel de Meta', () => {
+  it('Meta puede bajar su librería y mandar los eventos', async () => {
+    const [{ headers }] = await nextConfig.headers!();
+    const csp = headers.find((h) => h.key === 'Content-Security-Policy')!.value;
+    const allowed = (directive: string) => csp.split('; ').find((d) => d.startsWith(`${directive} `))?.split(' ') ?? [];
+    expect(allowed('script-src')).toContain('https://connect.facebook.net');
+    // Los eventos salen por un formulario en un marco oculto: hacen falta los dos permisos
+    expect(allowed('form-action')).toContain('https://www.facebook.com');
+    expect(allowed('frame-src')).toContain('https://www.facebook.com');
   });
 });

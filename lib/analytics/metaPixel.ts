@@ -19,7 +19,7 @@
  *   que pase antes queda en cola y sale cuando llega.
  */
 
-export const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || '718826237591126';
+export const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || '1667119744461461';
 
 export type PixelEvent = { name: string; params: Record<string, unknown>; eventId?: string };
 
