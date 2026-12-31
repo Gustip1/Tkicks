@@ -11,7 +11,7 @@ import { DolarRateProvider } from '@/components/DolarRateProvider';
 import { InstallmentsPromoProvider } from '@/components/InstallmentsPromoProvider';
 import { getInstallmentsPromo } from '@/lib/installmentsPromo';
 import { getPageDollarRate } from '@/lib/pageDollarRate';
-import { getRaffleTeaser } from '@/lib/raffles/server';
+import { getLiveNow } from '@/lib/live/server';
 import { ComingSoonProvider } from '@/components/ComingSoonProvider';
 import { ProductViewsProvider } from '@/components/ProductViewsProvider';
 import { AnalyticsProvider } from '@/components/AnalyticsProvider';
@@ -65,8 +65,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // La promo y el dólar ya vienen en el HTML: los precios en pesos y las cuotas no esperan al JavaScript
-  const [installmentsPromo, dollarRate, raffle] = await Promise.all([getInstallmentsPromo(), getPageDollarRate(), getRaffleTeaser()]);
-  const showRaffles = raffle !== null;
+  const [installmentsPromo, dollarRate, live] = await Promise.all([getInstallmentsPromo(), getPageDollarRate(), getLiveNow()]);
 
   return (
     <html lang="es" suppressHydrationWarning>
@@ -89,8 +88,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               >
                 Saltar al contenido
               </a>
-              <Header showRaffles={showRaffles} />
-              <Sidebar showRaffles={showRaffles} />
+              <Header live={live} />
+              <Sidebar live={live} />
               <SiteMain>
                 <RouteTransitions>{children}</RouteTransitions>
                 <GiveawayClue />
@@ -98,7 +97,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               {/* La ficha que se está abriendo, mientras el servidor la arma */}
               <ProductPreview />
               <HideOnAdmin>
-                <Footer showRaffles={showRaffles} />
+                <Footer showRaffles={live.raffles.length > 0} />
                 <CartDrawer />
                 <AccountNoticeModal />
                 <PromoModal />

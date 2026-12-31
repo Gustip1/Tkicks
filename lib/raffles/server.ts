@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import { createClient } from '@supabase/supabase-js';
+import { framedPhoto } from '@/lib/images/framed';
 import { getServerProfile } from '@/lib/supabase/server';
 import { parseRafflesVisible, RAFFLES_SETTING, type PublicPurchase, type PublicRaffle, type PurchaseStatus, type RafflePrize, type RaffleStatus } from '@/lib/raffles/shared';
 
@@ -8,7 +9,7 @@ export function raffleDb() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
 }
 
-/** Etiqueta de caché del menú y la portada: se renueva al cambiar una rifa en el panel */
+/** Etiqueta de caché de los accesos (lib/live/server.ts): se renueva al cambiar una rifa o reservar */
 export const RAFFLES_TAG = 'raffles';
 
 /** Falta correr supabase/migration-rifas.sql */
@@ -33,7 +34,7 @@ export const rafflesAccess = cache(async (): Promise<'public' | 'preview' | null
 });
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const toPrize = (p: any): RafflePrize => ({ id: p.id, title: p.title, productSlug: p.product_slug, image: p.image, sizes: p.sizes ?? [] });
+const toPrize = (p: any): RafflePrize => ({ id: p.id, title: p.title, productSlug: p.product_slug, image: p.image ? framedPhoto(p.image) : null, sizes: p.sizes ?? [] });
 
 const COLUMNS =
   'id, slug, title, description, status, price_ars, total_numbers, first_number, draws_at, draw_info, permit, rules, winner_number, winner_purchase_id, drawn_at, raffle_prizes(id, title, product_slug, image, sizes, position)';
@@ -108,7 +109,7 @@ export const getPurchase = cache(async (id: string): Promise<{ purchase: PublicP
       numbers: p.numbers,
       numbersLost: p.numbers_lost,
       prizeTitle: p.prize_title,
-      prizeImage: (p.raffle_prizes as any)?.image ?? null,
+      prizeImage: (p.raffle_prizes as any)?.image ? framedPhoto((p.raffle_prizes as any).image) : null,
       size: p.size,
       firstName: String(p.name).split(' ')[0],
       amountArs: p.amount_ars,
@@ -118,42 +119,4 @@ export const getPurchase = cache(async (id: string): Promise<{ purchase: PublicP
     raffle: await toPublic(db, r),
     won: (r as any).winner_purchase_id === p.id,
   };
-});
-
-export interface RaffleTeaser {
-  slug: string;
-  title: string;
-  priceArs: number;
-  totalNumbers: number;
-  prizes: number;
-  drawsAt: string | null;
-}
-
-/**
- * La rifa que se anuncia en el menú y en la portada. Va con caché porque se lee
- * en todas las páginas; el panel la renueva al publicar o cerrar una.
- */
-export const getRaffleTeaser = cache(async (): Promise<RaffleTeaser | null> => {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
-  const read = async (path: string) => {
-    const res = await fetch(`${url}/rest/v1/${path}`, {
-      headers: { apikey: key, Authorization: `Bearer ${key}` },
-      next: { revalidate: 300, tags: [RAFFLES_TAG] },
-      signal: AbortSignal.timeout(2000),
-    });
-    return res.ok ? ((await res.json()) as any[]) : [];
-  };
-  try {
-    // Apagada en el panel: no se anuncia, aunque haya una rifa a la venta
-    const [setting] = await read(`settings?select=value&key=eq.${RAFFLES_SETTING}`);
-    if (!parseRafflesVisible(setting?.value)) return null;
-    const rows = await read('raffles?select=slug,title,price_ars,total_numbers,draws_at,raffle_prizes(id)&status=eq.active&order=created_at.desc&limit=5');
-    const r = rows.find((x) => !x.draws_at || new Date(x.draws_at).getTime() > Date.now());
-    if (!r) return null;
-    return { slug: r.slug, title: r.title, priceArs: r.price_ars, totalNumbers: r.total_numbers, prizes: r.raffle_prizes?.length ?? 0, drawsAt: r.draws_at };
-  } catch {
-    return null;
-  }
 });

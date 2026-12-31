@@ -58,6 +58,7 @@ const EVENT_LABELS: Record<string, string> = {
   product_card_click: 'Clicks en productos',
   homepage_banner_click: 'Clicks en el banner de la home',
   promo_banner_click: 'Toques en los banners de envío gratis y cuotas',
+  live_shortcut_click: 'Toques en los accesos a rifas y subastas',
   promo_popup_shown: 'Vieron el popup de 3 cuotas y envío gratis',
   promo_popup_click: 'Tocaron «Ver productos» en ese popup',
   size_selected: 'Eligieron talle',

@@ -23,7 +23,7 @@ export default async function SubastasPage() {
   return (
     <div className="pb-12 pt-3 md:pt-0">
       <h1 className="t-display text-gray-900">Subastas</h1>
-      <p className="mt-2 max-w-[46ch] text-[17px] leading-[1.4] tracking-[-0.022em] text-gray-600">Vos decís cuánto pagás. Cuando el reloj llega a cero, se lo lleva la puja más alta.</p>
+      <p className="mt-2 text-[17px] leading-[1.4] tracking-[-0.022em] text-gray-600">Vos decís cuánto pagás. Cuando el reloj llega a cero, se lo lleva la puja más alta.</p>
 
       <div className="mt-6 md:mt-9">
         <AuctionList initial={auctions} serverNow={Date.now()} />

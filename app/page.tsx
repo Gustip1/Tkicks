@@ -11,8 +11,8 @@ import { Faq } from '@/components/landing/Faq';
 import { RecentlyViewed } from '@/components/landing/RecentlyViewed';
 import { faqJsonLd } from '@/lib/trust';
 import { getInstallmentsPromo } from '@/lib/installmentsPromo';
-import { getRaffleTeaser } from '@/lib/raffles/server';
-import { RaffleBand } from '@/components/raffles/RaffleBand';
+import { getLiveNow } from '@/lib/live/server';
+import { LiveShortcuts } from '@/components/live/LiveShortcuts';
 import { getInstagramPosts } from '@/lib/instagram';
 import { InstagramFeed } from '@/components/landing/InstagramFeed';
 import { PromoBanner } from '@/components/promo/PromoBanner';
@@ -279,13 +279,13 @@ async function getMostSaved(): Promise<Product[]> {
 }
 
 export default async function HomePage() {
-  const [{ products, total }, content, mostSaved, promo, instagramPosts, raffle] = await Promise.all([
+  const [{ products, total }, content, mostSaved, promo, instagramPosts, live] = await Promise.all([
     getHomeProducts(),
     getHomeContent(),
     getMostSaved(),
     getInstallmentsPromo(),
     getInstagramPosts(8).catch(() => []),
-    getRaffleTeaser(),
+    getLiveNow(),
   ]);
 
   const brandProducts = await getHomeBrandProducts(supabaseAnon(), content.brandEntries);
@@ -295,6 +295,9 @@ export default async function HomePage() {
     <div className="-mb-3 md:-mb-8">
       {/* Hero — sólo la marca, en una línea, y las dos píldoras */}
       <HeroSection content={content.hero} />
+
+      {/* Rifas y subastas: lo primero mientras haya algo abierto; si no, no aparece */}
+      <LiveShortcuts live={live} />
 
       {/* Banner promocional — solo se muestra si está habilitado desde /admin/portada */}
       <PromoBanner content={content.banner} />
@@ -307,9 +310,6 @@ export default async function HomePage() {
 
       {/* Recién llegados en grilla: lo que tiene stock primero */}
       <HomeProductGrid products={products} total={total} />
-
-      {/* Rifa a la venta — se prende y se apaga desde /admin/rifas */}
-      <RaffleBand raffle={raffle} />
 
       {/* Clue sorteo */}
       <div className="flex justify-center py-1 bg-white">

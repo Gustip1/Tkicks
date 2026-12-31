@@ -1,4 +1,6 @@
+import { revalidateTag } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
+import { AUCTIONS_TAG } from '@/lib/auctions/server';
 import { createServerSupabase } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -61,5 +63,6 @@ export async function POST(
     return NextResponse.json({ error: error.message || 'No se pudo reiniciar' }, { status: 400 });
   }
 
+  revalidateTag(AUCTIONS_TAG);
   return NextResponse.json({ ok: true });
 }

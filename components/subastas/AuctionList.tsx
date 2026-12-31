@@ -13,11 +13,11 @@ import calco from '@/public/marca/logo-calco.svg';
 const bidsText = (n: number) => (n === 0 ? 'Todavía sin pujas' : n === 1 ? '1 puja' : `${n} pujas`);
 const priceLabel = (a: AuctionSummary) => (a.bidCount === 0 ? 'Precio de salida' : 'Puja más alta');
 
-/** La que termina antes: foto grande y marcador negro. Toda la tarjeta se toca */
+/** Cuando hay una sola: foto grande y marcador negro. Toda la tarjeta se toca */
 function Feature({ a, now }: { a: AuctionSummary; now: number }) {
   return (
     <Link href={`/subastas/${a.id}`} className="auction-feature">
-      <div className="auction-feature-photo">
+      <div className="auction-feature-photo" data-square={!a.sneaker}>
         {a.image && <Image src={a.image} alt={a.title} fill priority sizes="(max-width: 767px) 100vw, 50vw" className={cn('mix-blend-multiply', a.sneaker ? 'object-cover' : 'object-contain')} />}
       </div>
       <div className="auction-feature-copy">
@@ -44,24 +44,46 @@ function Feature({ a, now }: { a: AuctionSummary; now: number }) {
   );
 }
 
-function Card({ a, now }: { a: AuctionSummary; now: number }) {
+/** Con dos o más: todas iguales, una al lado de la otra. Ninguna se destaca */
+function Card({ a, now, wide, priority }: { a: AuctionSummary; now: number; wide: boolean; priority: boolean }) {
+  const left = new Date(a.endAt).getTime() - now;
   return (
-    <Link href={`/subastas/${a.id}`} className="store-card block">
-      <div className="store-media relative aspect-square overflow-hidden">
-        {a.image && <Image src={a.image} alt={a.title} fill sizes="(max-width: 767px) 50vw, (max-width: 1279px) 33vw, 25vw" className="object-contain mix-blend-multiply" />}
-        <span className="absolute left-2.5 top-2.5 rounded-full bg-black px-2.5 py-1.5 text-[13px] font-semibold leading-none tabular-nums text-white md:left-4 md:top-4">
+    <Link href={`/subastas/${a.id}`} className="auction-card">
+      <div className="auction-card-photo">
+        {a.image && (
+          <Image
+            src={a.image}
+            alt={a.title}
+            fill
+            priority={priority}
+            sizes={wide ? '(max-width: 1279px) 50vw, 28vw' : '(max-width: 767px) 50vw, (max-width: 1023px) 33vw, 25vw'}
+            className={cn('mix-blend-multiply', a.sneaker ? 'object-cover' : 'object-contain')}
+          />
+        )}
+        {/* En el celular el reloj de cuatro casilleros no entra: va corto, sobre la foto */}
+        <span className="absolute left-2.5 top-2.5 rounded-full bg-black px-2.5 py-1.5 text-[13px] font-semibold leading-none tabular-nums text-white md:hidden">
           <span className="sr-only">Termina en </span>
-          {timeLabel(new Date(a.endAt).getTime() - now)}
+          {timeLabel(left)}
         </span>
       </div>
-      <div className="pt-3">
-        <h2 className="line-clamp-2 text-[15px] font-semibold leading-snug tracking-[-0.016em] text-gray-900 md:text-[17px]">{a.title}</h2>
-        <p className="mt-0.5 text-[13px] text-gray-600 md:text-[15px]">{sizeLabel(a.size)}</p>
-        <p className="mt-2 text-[13px] text-gray-600">{priceLabel(a)}</p>
-        <p className="text-[21px] font-semibold leading-tight tracking-[-0.03em] tabular-nums text-gray-900 md:text-[24px]">
-          <Pesos value={a.price} />
-        </p>
-        <p className="mt-0.5 text-[13px] text-gray-600">{bidsText(a.bidCount)}</p>
+      <div className="auction-card-copy">
+        <h2 className="auction-card-title line-clamp-2">{a.title}</h2>
+        <p className="mt-1 text-[13px] leading-snug text-[#a1a1a6] md:text-[15px]">{sizeLabel(a.size)}</p>
+        <div className="mt-auto pt-4">
+          <div className="hidden pb-4 md:block">
+            <Clock ms={left} />
+          </div>
+          <div className="auction-card-foot">
+            <div className="min-w-0">
+              <p className="text-[13px] leading-tight text-[#a1a1a6] md:text-[15px]">{priceLabel(a)}</p>
+              <p className="auction-card-price">
+                <Pesos value={a.price} />
+              </p>
+              <p className="mt-1.5 text-[13px] leading-tight text-[#a1a1a6] md:text-[15px]">{bidsText(a.bidCount)}</p>
+            </div>
+            <span className="auction-card-cta">Pujar</span>
+          </div>
+        </div>
       </div>
     </Link>
   );
@@ -132,17 +154,12 @@ export function AuctionList({ initial, serverNow }: { initial: AuctionSummary[] 
     );
   if (!some) return <Empty />;
 
-  const [first, ...rest] = live;
+  if (live.length === 1) return <Feature a={live[0]} now={now} />;
   return (
-    <>
-      <Feature a={first} now={now} />
-      {rest.length > 0 && (
-        <div className="product-grid mt-8 md:mt-14">
-          {rest.map((a) => (
-            <Card key={a.id} a={a} now={now} />
-          ))}
-        </div>
-      )}
-    </>
+    <div className="auction-grid" data-count={Math.min(live.length, 4)}>
+      {live.map((a, i) => (
+        <Card key={a.id} a={a} now={now} wide={live.length === 2} priority={i < 2} />
+      ))}
+    </div>
   );
 }

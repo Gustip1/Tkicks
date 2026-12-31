@@ -6,6 +6,8 @@
  * confirmar, sortear) lo decide la base (supabase/migration-rifas.sql).
  */
 
+import { calmCase } from '@/lib/couponPopup';
+
 export type RaffleStatus = 'draft' | 'active' | 'closed' | 'drawn' | 'cancelled';
 export type PurchaseStatus = 'pending' | 'review' | 'paid' | 'expired' | 'cancelled';
 
@@ -208,6 +210,18 @@ export const RAFFLE_ERRORS: Record<string, string> = {
 export function raffleError(message: string | undefined): { code: string; text: string } | null {
   const code = Object.keys(RAFFLE_ERRORS).find((c) => message?.includes(c));
   return code ? { code, text: RAFFLE_ERRORS[code] } : null;
+}
+
+/**
+ * Un texto escrito TODO EN MAYÚSCULAS se lee como una oración (`calmCase`), con
+ * los nombres propios como figuran en los premios: «Bad Bunny» y no «bad bunny».
+ */
+export function calmText(text: string, prizes: Pick<RafflePrize, 'title'>[]): string {
+  const calm = calmCase(text);
+  if (calm === text) return text;
+  const names = new Map<string, string>();
+  for (const p of prizes) for (const w of p.title.match(/\p{L}+/gu) ?? []) if (w.length > 2 && /^\p{Lu}\p{Ll}+$/u.test(w)) names.set(w.toLocaleLowerCase('es-AR'), w);
+  return calm.replace(/\p{L}+/gu, (w) => names.get(w) ?? w);
 }
 
 // ── Panel ──────────────────────────────────────────────────────────────────

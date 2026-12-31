@@ -5,6 +5,7 @@ import { PreviewNotice } from '@/components/raffles/PreviewNotice';
 import { RaffleBuy } from '@/components/raffles/RaffleBuy';
 import { RaffleResult } from '@/components/raffles/RaffleResult';
 import { getPublicRaffle, rafflesAccess } from '@/lib/raffles/server';
+import { calmText } from '@/lib/raffles/shared';
 import { formatARS } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
@@ -24,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { raffle } = found;
   return {
     title: `${raffle.title} | Tkicks`,
-    description: raffle.description || `${formatARS(raffle.priceArs)} cada número. Elegís el premio y tu número.`,
+    description: (raffle.description && calmText(raffle.description, raffle.prizes)) || `${formatARS(raffle.priceArs)} cada número. Elegís el premio y tu número.`,
     alternates: { canonical: `/rifas/${raffle.slug}` },
     robots: raffle.status === 'active' ? undefined : { index: false },
   };

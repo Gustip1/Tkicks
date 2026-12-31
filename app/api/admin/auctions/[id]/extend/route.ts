@@ -1,4 +1,6 @@
+import { revalidateTag } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
+import { AUCTIONS_TAG } from '@/lib/auctions/server';
 import { createClient } from '@supabase/supabase-js';
 import { createServerSupabase } from '@/lib/supabase/server';
 
@@ -104,5 +106,6 @@ export async function PATCH(
     return NextResponse.json({ error: 'No se pudo actualizar end_at' }, { status: 500 });
   }
 
+  revalidateTag(AUCTIONS_TAG);
   return NextResponse.json({ ok: true, endAt: endAtIso });
 }

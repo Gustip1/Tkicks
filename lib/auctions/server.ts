@@ -10,6 +10,9 @@ export function auctionDb() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
 }
 
+/** Etiqueta de caché de los accesos (lib/live/server.ts): se renueva al abrir, cerrar o pujar */
+export const AUCTIONS_TAG = 'auctions';
+
 export const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
 const COLUMNS =

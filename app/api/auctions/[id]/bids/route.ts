@@ -1,6 +1,7 @@
+import { revalidateTag } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { auctionDb, isUuid } from '@/lib/auctions/server';
+import { AUCTIONS_TAG, auctionDb, isUuid } from '@/lib/auctions/server';
 import { bidError, MAX_BID } from '@/lib/auctions/shared';
 import { toWhatsAppNumber, validPhone } from '@/lib/leads';
 import { bidLimiter } from '@/lib/security/rate-limiter';
@@ -47,5 +48,6 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({ error: 'No pudimos registrar tu puja. Probá de nuevo.' }, { status: 500 });
   }
   bidLimiter.recordFailedAttempt(ip);
+  revalidateTag(AUCTIONS_TAG);
   return NextResponse.json({ bidId: row.bid_id, amount: Number(row.new_current_price), endAt: row.new_end_at });
 }

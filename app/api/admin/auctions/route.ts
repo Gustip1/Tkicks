@@ -1,4 +1,6 @@
+import { revalidateTag } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
+import { AUCTIONS_TAG } from '@/lib/auctions/server';
 import { createClient } from '@supabase/supabase-js';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { createError, MAX_HOURS } from '@/lib/auctions/shared';
@@ -143,5 +145,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: createError(error.message) }, { status: 400 });
   }
 
+  revalidateTag(AUCTIONS_TAG);
   return NextResponse.json({ auctionId: data });
 }

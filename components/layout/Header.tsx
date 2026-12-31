@@ -15,9 +15,13 @@ import { useCartStore } from '@/store/cart';
 import { useFavoriteIds } from '@/store/favorites';
 import { cn } from '@/lib/utils';
 import { BannerTicker } from './BannerTicker';
+import { LiveStrip } from '@/components/live/LiveShortcuts';
+import { NOTHING_LIVE, type LiveNow } from '@/lib/live/shared';
 import { STREETWEAR_SUBCATEGORIES, Brand } from '@/types/db';
 
-export function Header({ showRaffles = false }: { showRaffles?: boolean }) {
+export function Header({ live = NOTHING_LIVE }: { live?: LiveNow }) {
+  const showRaffles = live.raffles.length > 0;
+  const showAuctions = live.auctions.length > 0;
   const toggleSidebar = useUIStore((s) => s.toggleSidebar);
   const openCart = useUIStore((s) => s.openCart);
   const cartItems = useCartStore((s) => s.items);
@@ -109,6 +113,18 @@ export function Header({ showRaffles = false }: { showRaffles?: boolean }) {
   const navLink =
     'px-2 2xl:px-2.5 py-2 text-xs font-normal tracking-[-0.01em] text-black/80 hover:text-black transition-colors duration-200 whitespace-nowrap';
 
+  // Rifas aparece solo con la sección prendida en /admin/rifas y una rifa a la venta
+  const rafflesLink = (
+    <Link prefetch={false} href="/rifas" className={cn(navLink, 'font-semibold text-black')} onMouseEnter={() => setMenu(null)}>
+      Rifas
+    </Link>
+  );
+  const auctionsLink = (
+    <Link prefetch={false} href="/subastas" className={cn(navLink, showAuctions && 'font-semibold text-black')} onMouseEnter={() => setMenu(null)}>
+      Subastas
+    </Link>
+  );
+
   return (
     <>
       <header
@@ -129,6 +145,9 @@ export function Header({ showRaffles = false }: { showRaffles?: boolean }) {
             {favoritesLink('inline-flex xl:hidden')}
 
             <nav className="hidden xl:flex items-center">
+              {/* Con algo abierto, rifas y subastas van primero */}
+              {showRaffles && rafflesLink}
+              {showAuctions && auctionsLink}
               <Link prefetch={false} href="/nuevos-ingresos" className={navLink} onMouseEnter={() => setMenu(null)}>
                 Nuevos ingresos
               </Link>
@@ -164,15 +183,7 @@ export function Header({ showRaffles = false }: { showRaffles?: boolean }) {
               <Link prefetch={false} href="/ofertas" className={navLink} onMouseEnter={() => setMenu(null)}>
                 Ofertas
               </Link>
-              <Link prefetch={false} href="/subastas" className={navLink} onMouseEnter={() => setMenu(null)}>
-                Subastas
-              </Link>
-              {/* Solo con la sección prendida en /admin/rifas y una rifa a la venta */}
-              {showRaffles && (
-                <Link prefetch={false} href="/rifas" className={navLink} onMouseEnter={() => setMenu(null)}>
-                  Rifas
-                </Link>
-              )}
+              {!showAuctions && auctionsLink}
               <Link prefetch={false} href="/encargos" className={navLink} onMouseEnter={() => setMenu(null)}>
                 Encargos
               </Link>
@@ -364,6 +375,7 @@ export function Header({ showRaffles = false }: { showRaffles?: boolean }) {
       />
 
       <BannerTicker />
+      <LiveStrip live={live} />
     </>
   );
 }

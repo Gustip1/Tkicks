@@ -10,8 +10,11 @@ import { X, ChevronDown } from 'lucide-react';
 import { STREETWEAR_SUBCATEGORIES, Brand } from '@/types/db';
 import { createBrowserClient } from '@/lib/supabase/client';
 import { INSTAGRAM_URL } from '@/lib/accountNotice';
+import { LiveMenuItems, useShortcuts } from '@/components/live/LiveShortcuts';
+import { NOTHING_LIVE, type LiveNow } from '@/lib/live/shared';
 
-export function Sidebar({ showRaffles = false }: { showRaffles?: boolean }) {
+export function Sidebar({ live = NOTHING_LIVE }: { live?: LiveNow }) {
+  const open = useShortcuts(live);
   const isOpen = useUIStore((s) => s.isSidebarOpen);
   const close = useUIStore((s) => s.closeSidebar);
   const pathname = usePathname();
@@ -118,6 +121,8 @@ export function Sidebar({ showRaffles = false }: { showRaffles?: boolean }) {
       {/* key: al abrir se vuelve a montar la lista y la entrada escalonada se repite */}
       <nav key={isOpen ? 'abierto' : 'cerrado'} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-8 pt-4 pb-10">
         <ul>
+          {/* Con algo abierto, rifas y subastas van primero */}
+          <LiveMenuItems items={open} onNavigate={close} className={bigLink} />
           <li className="hero-rise" {...item(0)}>
             <Link prefetch={false} href="/nuevos-ingresos" onClick={close} className={bigLink}>Nuevos ingresos</Link>
           </li>
@@ -192,10 +197,13 @@ export function Sidebar({ showRaffles = false }: { showRaffles?: boolean }) {
           <li className="hero-rise" {...item(4)}>
             <Link prefetch={false} href="/ofertas" onClick={close} className={bigLink}>Ofertas</Link>
           </li>
-          <li className="hero-rise" {...item(5)}>
-            <Link prefetch={false} href="/subastas" onClick={close} className={bigLink}>Subastas</Link>
-          </li>
-          {showRaffles && (
+          {!open.some((s) => s.kind === 'subasta') && (
+            <li className="hero-rise" {...item(5)}>
+              <Link prefetch={false} href="/subastas" onClick={close} className={bigLink}>Subastas</Link>
+            </li>
+          )}
+          {/* Sin números para vender pero todavía sin sortear */}
+          {live.raffles.length > 0 && !open.some((s) => s.kind === 'rifa') && (
             <li className="hero-rise" {...item(5)}>
               <Link prefetch={false} href="/rifas" onClick={close} className={bigLink}>Rifas</Link>
             </li>

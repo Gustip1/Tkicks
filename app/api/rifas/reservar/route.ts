@@ -1,8 +1,9 @@
+import { revalidateTag } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { validPhone, phoneDigits } from '@/lib/leads';
 import { HOLD_MINUTES, MAX_NUMBERS_PER_PURCHASE, raffleError } from '@/lib/raffles/shared';
-import { raffleDb, rafflesAccess } from '@/lib/raffles/server';
+import { raffleDb, rafflesAccess, RAFFLES_TAG } from '@/lib/raffles/server';
 import { raffleLimiter } from '@/lib/security/rate-limiter';
 import { getClientIp } from '@/lib/security/get-client-ip';
 
@@ -55,5 +56,7 @@ export async function POST(req: NextRequest) {
     const busy = known.code === 'NUMEROS_OCUPADOS' ? String(error?.details ?? '').split(',').filter(Boolean).map(Number) : undefined;
     return NextResponse.json({ error: known.text, code: known.code, busy }, { status: 409 });
   }
+  // Los accesos de la portada y el menú dicen cuántos quedan
+  revalidateTag(RAFFLES_TAG);
   return NextResponse.json({ id: (data as { id: string }).id });
 }

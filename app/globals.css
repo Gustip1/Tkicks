@@ -1288,6 +1288,23 @@ html[data-vt="handoff"]::view-transition-new(product-photo) { animation-duration
 .raffle-check { transform: scale(0.95); opacity: 0; transition: transform 200ms var(--ease-out), opacity 160ms var(--ease-out); }
 .raffle-prize[aria-checked="true"] .raffle-check { transform: none; opacity: 1; }
 
+/* Celular: con premios impares, el último va con el texto al lado de la foto y no deja un hueco */
+@media (max-width: 767px) {
+  .raffle-prizes[data-odd="true"] > .raffle-prize:last-child { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; align-items: center; }
+  .raffle-prizes[data-odd="true"] > .raffle-prize:last-child .raffle-prize-text { margin: 0 4px; }
+}
+/* Los premios en el talón del ticket */
+.raffle-thumb {
+  position: relative; flex: 0 0 48px; height: 48px; overflow: hidden; border-radius: 13px; background: #f5f5f7;
+  transition: transform 160ms var(--ease-out), opacity 200ms var(--ease-out), box-shadow 160ms var(--ease-out);
+}
+.raffle-thumb:active { transform: scale(0.94); transition-duration: 80ms; }
+.raffle-thumb[data-dim="true"] { opacity: 0.5; }
+.raffle-thumb[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff; }
+.raffle-thumb:focus-visible { outline: 2px solid #2997ff; outline-offset: 3px; }
+/* Los números que van pasando hasta que elige */
+.idle-strip { transition: transform 900ms var(--ease-in-out); }
+
 /* Celular: la barra clara y el ticket chico se turnan según se vea o no el grande.
    `visibility` saca al escondido del teclado y del lector de pantalla */
 .raffle-buybar, .raffle-dock, .auction-dock {
@@ -1299,6 +1316,8 @@ html[data-vt="handoff"]::view-transition-new(product-photo) { animation-duration
 .raffle-buybar {
   left: 0; right: 0; bottom: 0; gap: 12px; padding: 10px 16px max(0.625rem, env(safe-area-inset-bottom));
   border-top: 1px solid rgba(0, 0, 0, 0.08);
+  /* Casi opaca: abajo pasa el ticket negro y con el vidrio se veía sucia */
+  background: rgba(245, 245, 247, 0.96);
 }
 .raffle-dock, .auction-dock {
   left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto;
@@ -1320,33 +1339,86 @@ html[data-vt="handoff"]::view-transition-new(product-photo) { animation-duration
 
 @media (prefers-reduced-motion: reduce) {
   .raffle-print, .raffle-number-in, .raffle-stamp { animation: tk-fade 150ms ease-out backwards; }
-  .raffle-cell, .raffle-cell[aria-pressed="true"], .raffle-prize, .raffle-bar { animation: none; transition: background-color 150ms, opacity 150ms; }
+  .raffle-cell, .raffle-cell[aria-pressed="true"], .raffle-prize, .raffle-bar, .raffle-thumb, .idle-strip { animation: none; transition: background-color 150ms, opacity 150ms; }
   .raffle-buybar, .raffle-dock, .auction-dock { transform: none; opacity: 0; transition: opacity 150ms ease-out, visibility 0s linear 150ms; }
   .raffle-buybar[data-shown="true"], .raffle-dock[data-shown="true"], .auction-dock[data-shown="true"] { opacity: 1; }
 }
 
-/* La rifa en la portada: el mismo ticket, acostado en escritorio */
-.raffle-band {
-  position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 28px; background: #000; color: #f5f5f7;
-  transition: transform 200ms var(--ease-out);
+/* ── Rifas y subastas abiertas ────────────────────────────────────────────
+   Tarjetas iguales, una al lado de la otra: fotos arriba, bloque negro abajo.
+   El negro va solo en el texto: detrás de la foto asomaba un filo en las puntas.
+   `--ticket-behind`: el color de lo que hay atrás, para las muescas. */
+.live-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.live-grid[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+.live-card { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: 22px; color: #f5f5f7; transition: transform 200ms var(--ease-out); }
+.live-card:active { transform: scale(0.98); transition-duration: 100ms; }
+.live-card:focus-visible { outline: 2px solid #0071e3; outline-offset: 3px; }
+.live-photos { display: grid; gap: 2px; aspect-ratio: 6 / 5; }
+.live-photos[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.live-photos[data-stack="true"] { grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr); }
+.live-photos[data-n="4"] { grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); }
+.live-photo { position: relative; overflow: hidden; background: var(--live-cell, #fff); }
+.live-more { position: absolute; right: 8px; bottom: 8px; padding: 7px 10px; border-radius: 9999px; background: #000; color: #fff; font-size: 13px; line-height: 1; font-weight: 600; }
+.live-copy { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 15px 12px 12px; background: #000; }
+.live-title { font-size: 22px; line-height: 1.1; font-weight: 600; letter-spacing: -0.028em; color: #fff; }
+.live-line { margin-top: 5px; font-size: 15px; line-height: 1.25; letter-spacing: -0.016em; font-variant-numeric: tabular-nums; }
+.live-line--soft { margin: 2px 0 13px; font-size: 14px; color: #a1a1a6; }
+.live-cta { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: auto; border-radius: 9999px; background: #fff; color: #000; font-size: 16px; letter-spacing: -0.02em; }
+/* Las muescas del ticket, justo donde termina la foto */
+.live-card--ticket .live-copy::before, .live-card--ticket .live-copy::after {
+  content: ""; position: absolute; top: -9px; width: 18px; height: 18px; border-radius: 9999px; background: var(--ticket-behind, #fff);
 }
-.raffle-band:active { transform: scale(0.985); transition-duration: 100ms; }
-.raffle-band:focus-visible { outline: 2px solid #0071e3; outline-offset: 4px; }
-.raffle-band-stub { display: flex; align-items: center; justify-content: center; padding: 38px 24px 26px; }
-.raffle-band-copy { display: block; padding: 24px 24px 28px; }
-.raffle-band-tear { position: relative; display: block; height: 22px; }
-.raffle-band-tear::before { content: ""; position: absolute; left: 24px; right: 24px; top: 50%; border-top: 2px dashed rgba(255, 255, 255, 0.28); }
-.raffle-band-tear > span { position: absolute; top: 0; width: 22px; height: 22px; border-radius: 9999px; background: var(--ticket-behind, #fff); }
-.raffle-band-tear > :first-child { left: -11px; }
-.raffle-band-tear > :last-child { right: -11px; }
+.live-card--ticket .live-copy::before { left: -9px; }
+.live-card--ticket .live-copy::after { right: -9px; }
+/* Una sola, o dos en pantalla grande: acostada, con la foto a la izquierda */
+.live-grid[data-count="1"] .live-card { flex-direction: row; align-items: stretch; }
+.live-grid[data-count="1"] .live-photos { flex: none; width: 48%; aspect-ratio: 1; }
+.live-grid[data-count="1"] .live-copy { justify-content: center; padding: 14px 16px; }
+.live-grid[data-count="1"] .live-cta { margin-top: 0; }
+.live-grid[data-count="1"] .live-card--ticket .live-copy::before { left: -9px; top: -9px; }
+.live-grid[data-count="1"] .live-card--ticket .live-copy::after { left: -9px; right: auto; top: auto; bottom: -9px; }
 @media (min-width: 768px) {
-  .raffle-band { flex-direction: row; align-items: stretch; min-height: 320px; }
-  .raffle-band-stub { width: 38%; padding: 40px; }
-  .raffle-band-copy { flex: 1; align-self: center; padding: 44px 48px; }
-  .raffle-band-tear { width: 22px; height: auto; }
-  .raffle-band-tear::before { left: 50%; right: auto; top: 24px; bottom: 24px; border-top: 0; border-left: 2px dashed rgba(255, 255, 255, 0.28); }
-  .raffle-band-tear > :first-child { left: 0; top: -11px; }
-  .raffle-band-tear > :last-child { left: 0; right: auto; top: auto; bottom: -11px; }
+  .live-grid { gap: 20px; }
+  .live-card { border-radius: 28px; }
+  .live-copy { padding: 24px; }
+  .live-title { font-size: 34px; }
+  .live-line { margin-top: 8px; font-size: 19px; }
+  .live-line--soft { margin: 3px 0 20px; font-size: 17px; }
+  .live-cta { align-self: flex-start; padding: 0 24px; font-size: 17px; }
+  .live-grid[data-count="1"] .live-photos { width: 44%; aspect-ratio: auto; min-height: 340px; }
+  .live-grid[data-count="1"] .live-photos[data-n="1"] { width: 340px; }
+  .live-grid[data-count="1"] .live-copy { padding: 44px; }
+  .live-grid[data-count="1"] .live-title { font-size: 48px; }
+}
+@media (min-width: 1024px) {
+  .live-grid[data-count="2"] .live-card { flex-direction: row; align-items: stretch; }
+  .live-grid[data-count="2"] .live-photos { flex: none; width: 52%; aspect-ratio: 1; }
+  .live-grid[data-count="2"] .live-copy { justify-content: center; padding: 28px; }
+  .live-grid[data-count="2"] .live-cta { margin-top: 0; }
+  .live-grid[data-count="2"] .live-card--ticket .live-copy::before { left: -9px; top: -9px; }
+  .live-grid[data-count="2"] .live-card--ticket .live-copy::after { left: -9px; right: auto; top: auto; bottom: -9px; }
+}
+/* La página de rifas: una sola va grande, con las fotos enteras */
+@media (max-width: 767px) {
+  .live-grid--page[data-count="1"] .live-card { flex-direction: column; border-radius: 28px; }
+  /* Bajas a propósito: el botón tiene que entrar en la primera pantalla */
+  .live-grid--page[data-count="1"] .live-photos { width: 100%; aspect-ratio: 8 / 5; }
+  .live-grid--page[data-count="1"] .live-photos[data-n="2"] { aspect-ratio: 2; }
+  .live-grid--page[data-count="1"] .live-copy { padding: 20px; }
+  .live-grid--page[data-count="1"] .live-card--ticket .live-copy::before { left: -9px; top: -9px; }
+  .live-grid--page[data-count="1"] .live-card--ticket .live-copy::after { left: auto; right: -9px; top: -9px; bottom: auto; }
+  .live-grid--page[data-count="1"] .live-title { font-size: 28px; line-height: 1.08; }
+  .live-grid--page[data-count="1"] .live-line { margin-top: 7px; font-size: 19px; }
+  .live-grid--page[data-count="1"] .live-line--soft { margin: 3px 0 16px; font-size: 15px; line-height: 1.35; }
+  .live-grid--page[data-count="1"] .live-cta { min-height: 48px; font-size: 17px; }
+}
+@media (min-width: 768px) {
+  .live-grid--page[data-count="1"] .live-photos, .live-grid--page[data-count="1"] .live-photos[data-n="1"] { width: 44%; aspect-ratio: 1; }
+  .live-grid--page[data-count="1"] .live-photos[data-n="2"] { grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr); }
+  .live-grid--page[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (hover: hover) and (pointer: fine) {
+  .live-card:hover .live-cta { background: #e8e8ed; }
 }
 
 /* ── Subastas ──────────────────────────────────────────────────────────────
@@ -1379,7 +1451,20 @@ html[data-vt="handoff"]::view-transition-new(product-photo) { animation-duration
 .auction-feature:active { transform: scale(0.985); transition-duration: 100ms; }
 .auction-feature:focus-visible { outline: 2px solid #0071e3; outline-offset: 4px; }
 .auction-feature-photo { position: relative; aspect-ratio: 5 / 4; background: #f5f5f7; }
+/* Las fotos de ropa son cuadradas: en un marco apaisado se les notaba el fondo como un recuadro */
+.auction-feature-photo[data-square="true"] { aspect-ratio: 1; }
 .auction-feature-copy { padding: 22px 22px 24px; background: #000; }
+/* Dos o más: marcadores iguales, uno al lado del otro. Las columnas salen de cuántas hay */
+.auction-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.auction-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: 22px; color: #f5f5f7; transition: transform 200ms var(--ease-out); }
+.auction-card:active { transform: scale(0.98); transition-duration: 100ms; }
+.auction-card:focus-visible { outline: 2px solid #0071e3; outline-offset: 3px; }
+.auction-card-photo { position: relative; aspect-ratio: 1; background: #f5f5f7; }
+.auction-card-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 14px 12px 12px; background: #000; }
+.auction-card-title { font-size: 15px; line-height: 1.25; font-weight: 600; letter-spacing: -0.016em; color: #fff; }
+.auction-card-price { margin-top: 3px; font-size: 24px; line-height: 1.05; font-weight: 600; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: #fff; }
+.auction-card-foot { display: flex; flex-direction: column; gap: 14px; }
+.auction-card-cta { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 24px; border-radius: 9999px; background: #fff; color: #000; font-size: 17px; letter-spacing: -0.022em; }
 .auction-empty { display: flex; flex-direction: column; align-items: center; padding: 48px 22px 32px; border-radius: 28px; background: #000; text-align: center; }
 
 /* Monto de la puja: se escribe directo sobre el número. `!important`: en el celular
@@ -1400,9 +1485,35 @@ input.auction-amount[data-digits="8"], input.auction-amount[data-digits="9"] { f
 }
 @media (min-width: 768px) {
   .auction-feature { display: grid; grid-template-columns: 1fr 1fr; }
-  .auction-feature-photo { aspect-ratio: auto; min-height: 520px; }
+  .auction-feature-photo, .auction-feature-photo[data-square="true"] { aspect-ratio: 1; }
   .auction-feature-copy { display: flex; flex-direction: column; justify-content: center; padding: 48px; }
   .auction-empty { padding: 84px 48px 80px; }
+  .auction-grid { gap: 20px; }
+  .auction-grid:not([data-count="2"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .auction-card { border-radius: 28px; }
+  .auction-card-copy { padding: 20px; }
+  .auction-card-title { font-size: 19px; line-height: 1.2; letter-spacing: -0.022em; }
+  .auction-card-price { margin-top: 4px; font-size: 34px; line-height: 1; }
+  .auction-card-foot { gap: 18px; }
+  .auction-card .auction-clock { border-radius: 16px; }
+  .auction-card .auction-clock-cell { padding: 10px 0 9px; }
+  .auction-card .auction-clock-num { font-size: 26px; }
+  .auction-card .auction-clock-unit { font-size: 12px; }
+}
+@media (min-width: 1024px) {
+  .auction-grid[data-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1280px) {
+  .auction-feature { grid-template-columns: 5fr 7fr; }
+  /* De a dos sobra ancho: cada marcador se acuesta y entra entero en la pantalla, con el precio y el botón */
+  .auction-grid[data-count="2"] .auction-card { flex-direction: row; }
+  .auction-grid[data-count="2"] .auction-card-photo { flex: none; width: 59%; }
+  .auction-grid[data-count="2"] .auction-card-copy { padding: 18px; }
+  .auction-grid[data-count="2"] .auction-card-title { font-size: 17px; }
+  .auction-grid[data-count="2"] .auction-card-price { font-size: 32px; }
+  .auction-grid[data-count="2"] .auction-card-foot { gap: 12px; }
+  .auction-grid[data-count="2"] .auction-clock-cell { padding: 7px 0 6px; }
+  .auction-grid[data-count="2"] .auction-clock-num { font-size: 24px; }
 }
 @media (hover: hover) and (pointer: fine) {
   .auction-cta:hover { background: #e8e8ed; }

@@ -31,9 +31,9 @@ export function RaffleDock({ shown, numbers, digits, image, price, total, onOpen
               </span>
             ))}
             {more > 0 && <span className="text-[15px] tracking-[-0.02em] text-[#a1a1a6]">+{more}</span>}
-            {!fit.length && <span className="text-white/25">{'0'.repeat(digits)}</span>}
+            {!fit.length && formatARS(price)}
           </span>
-          <span className="mt-1 block truncate text-[13px] leading-snug tabular-nums text-[#a1a1a6]">{numbers.length ? <Pesos value={total} /> : `${formatARS(price)} c/u`}</span>
+          <span className="mt-1 block truncate text-[13px] leading-snug tabular-nums text-[#a1a1a6]">{numbers.length ? <Pesos value={total} /> : 'cada número'}</span>
         </span>
       </button>
       <span className="raffle-dock-tear" aria-hidden>

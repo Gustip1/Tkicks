@@ -17,7 +17,7 @@ import { rememberedPhone, waLink } from '@/lib/contact';
 import { trackEvent } from '@/lib/analytics/track';
 import { haptic } from '@/lib/haptics';
 import {
-  allNumbers, digitsOf, formatDraw, HOLD_MINUTES, isOnSale, joinNumbers, lastNumber, MAX_NUMBERS_PER_PURCHASE, numberPages, padNumber, pageOf, PAGE_SIZE,
+  allNumbers, calmText, digitsOf, formatDraw, HOLD_MINUTES, isOnSale, joinNumbers, lastNumber, MAX_NUMBERS_PER_PURCHASE, numberPages, padNumber, pageOf, PAGE_SIZE,
   type PublicRaffle, type RafflePrize,
 } from '@/lib/raffles/shared';
 
@@ -58,7 +58,10 @@ function PrizeCard({ prize, chosen, single, onChoose, priority }: { prize: Raffl
           <Check className="h-[18px] w-[18px]" strokeWidth={2.5} />
         </span>
       </span>
-      <span className={cn('mt-2.5 line-clamp-2 font-semibold leading-snug tracking-[-0.022em] text-gray-900', single ? 'text-[19px]' : 'text-[15px] sm:text-[17px]')}>{prize.title}</span>
+      <span className="raffle-prize-text mt-2.5 block">
+        <span className={cn('line-clamp-2 font-semibold leading-snug tracking-[-0.022em] text-gray-900', single ? 'text-[19px]' : 'text-[15px] sm:text-[17px]')}>{prize.title}</span>
+        {prize.sizes.length > 0 && <span className="mt-0.5 line-clamp-1 text-[14px] leading-snug text-gray-600 sm:text-[15px]">{prize.sizes.length === 1 ? sizeLabel(prize.sizes[0]) : `Talles ${prize.sizes.map(sizeName).join(', ')}`}</span>}
+      </span>
     </button>
   );
 }
@@ -96,6 +99,7 @@ export function RaffleBuy({ raffle }: { raffle: PublicRaffle }) {
   // Con un solo talle no hay nada que elegir
   const chosenSize = prize ? (prize.sizes.length === 1 ? prize.sizes[0] : size) : null;
   const free = useMemo(() => allNumbers(raffle).filter((n) => !taken.has(n)), [raffle, taken]);
+  const freeLabels = useMemo(() => free.map((n) => padNumber(n, digits)), [free, digits]);
   const total = numbers.length * raffle.priceArs;
   const step: 'prize' | 'size' | 'number' | 'ready' = !prize ? 'prize' : prize.sizes.length > 1 && !size ? 'size' : numbers.length === 0 ? 'number' : 'ready';
 
@@ -232,7 +236,23 @@ export function RaffleBuy({ raffle }: { raffle: PublicRaffle }) {
   const visible = useMemo(() => allNumbers(raffle).filter((n) => n >= range.from && n <= range.to), [raffle, range.from, range.to]);
 
   const selling = onSale && left > 0;
-  const ticket = <RaffleTicket alive numbers={numbers.map((n) => padNumber(n, digits))} digits={digits} prize={prize?.title ?? null} size={chosenSize} image={prize?.image} label="Tu ticket" />;
+  const canDraw = free.length > numbers.length && numbers.length < MAX_NUMBERS_PER_PURCHASE;
+  const spin = () => {
+    setNotice(null);
+    setSpinning(true);
+  };
+  const ticket = (
+    <RaffleTicket
+      alive
+      numbers={numbers.map((n) => padNumber(n, digits))}
+      digits={digits}
+      prize={prize?.title ?? null}
+      size={chosenSize}
+      image={prize?.image}
+      label="Tu ticket"
+      pick={{ prizes: raffle.prizes, chosen: prizeId, onChoose: choosePrize, onMore: () => goTo(prizesRef.current), free: freeLabels, onRandom: canDraw ? spin : undefined }}
+    />
+  );
   const cta = (className: string) => (
     <button type="button" onClick={next} className={cn('btn-apple relative', className)}>
       {nextLabel}
@@ -246,7 +266,7 @@ export function RaffleBuy({ raffle }: { raffle: PublicRaffle }) {
         <div className="min-w-0">
           <header>
             <h1 className="t-display text-gray-900">{raffle.title}</h1>
-            {raffle.description && <p className="mt-2 max-w-[52ch] whitespace-pre-line text-[17px] leading-[1.4] text-gray-600">{raffle.description}</p>}
+            {raffle.description && <p className="mt-2 max-w-[52ch] whitespace-pre-line text-[17px] leading-[1.4] text-gray-600">{calmText(raffle.description, raffle.prizes)}</p>}
             {mine && (
               <Link href={`/rifas/numero/${mine}`} className="link-apple mt-3">
                 Ver el número que compraste
@@ -273,10 +293,13 @@ export function RaffleBuy({ raffle }: { raffle: PublicRaffle }) {
                 <span aria-live="polite">{shared ? 'Link copiado' : 'Compartir'}</span>
               </button>
             </div>
-            <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-[#d6d6d6]" aria-hidden>
-              <div className="raffle-bar h-full w-full rounded-full bg-[#1d1d1f]" style={{ transform: `scaleX(${(taken.size / raffle.totalNumbers).toFixed(4)})` }} />
-            </div>
-            <p className="mt-2.5 text-[15px] font-semibold tracking-[-0.016em] text-gray-900">
+            {/* Sin ventas todavía, una barra vacía solo dice que no compró nadie */}
+            {taken.size > 0 && (
+              <div className="mb-2.5 mt-5 h-1.5 overflow-hidden rounded-full bg-[#d6d6d6]" aria-hidden>
+                <div className="raffle-bar h-full w-full rounded-full bg-[#1d1d1f]" style={{ transform: `scaleX(${(taken.size / raffle.totalNumbers).toFixed(4)})` }} />
+              </div>
+            )}
+            <p className={cn('text-[15px] font-semibold tracking-[-0.016em] text-gray-900', taken.size === 0 && 'mt-4')}>
               {left === 1 ? 'Queda' : 'Quedan'} <Count value={left} /> de {raffle.totalNumbers}
             </p>
             <p className="mt-1 text-[15px] leading-snug text-gray-600">
@@ -302,6 +325,7 @@ export function RaffleBuy({ raffle }: { raffle: PublicRaffle }) {
                   role="radiogroup"
                   aria-labelledby="premio"
                   data-chosen={Boolean(prize) && raffle.prizes.length > 1}
+                  data-odd={raffle.prizes.length > 1 && raffle.prizes.length % 2 === 1}
                   className={cn('raffle-prizes mt-4 grid gap-x-2.5 gap-y-6 md:mt-6 md:gap-x-5 md:gap-y-9', raffle.prizes.length === 1 ? 'grid-cols-1 sm:max-w-[420px]' : raffle.prizes.length === 2 || raffle.prizes.length === 4 ? 'grid-cols-2 xl:grid-cols-4' : 'grid-cols-2 md:grid-cols-3')}
                 >
                   {raffle.prizes.map((p, i) => (
@@ -338,7 +362,7 @@ export function RaffleBuy({ raffle }: { raffle: PublicRaffle }) {
                   <h2 id="numero" className="t-section text-gray-900">
                     Elegí tu número
                   </h2>
-                  <button type="button" onClick={() => { setNotice(null); setSpinning(true); }} disabled={free.length <= numbers.length || numbers.length >= MAX_NUMBERS_PER_PURCHASE} className="btn-apple relative disabled:opacity-40">
+                  <button type="button" onClick={spin} disabled={!canDraw} className="btn-apple relative disabled:opacity-40">
                     <Dices className="h-[18px] w-[18px]" aria-hidden />
                     Sacar uno al azar
                     <HapticLayer />
